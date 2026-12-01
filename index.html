@@ -2076,7 +2076,7 @@ function historialHTML(c){
   const R = rendimiento(c);
   const resumen = inv && R.tramos.length ? `<p class="note">Desde el ${fechaDM(R.base.fecha)}: aportaste ${eur(R.aport, {signo:true})} y ${R.gana >= 0 ? 'ganó' : 'perdió'} ${sig(R.gana)}${R.base.saldo + R.aport > 0 ? ` (${(R.gana/(R.base.saldo + R.aport)*100).toFixed(1).replace('.', ',')} %)` : ''}.</p>` : '';
   return `<div class="fld"><span class="lbl">Histórico de saldos</span>${resumen}<div class="hlist">${filas}</div>
-    <details class="hadd"><summary>+ Añadir un saldo de otro día</summary><div class="grid2"><div class="fld"><label for="lFecha">Día</label><input id="lFecha" type="date" max="${hoyISO()}"></div><div class="fld"><label for="lSal">Saldo ese día</label><div class="amount sm"><input id="lSal" inputmode="decimal" placeholder="0"><span>€</span></div></div></div><button type="button" class="btn small ghost" id="lGo">Añadir</button><p class="err" id="lErr" role="alert"></p></details></div>`;
+    <details class="hadd"><summary>+ Añadir un saldo de otro día</summary><div class="grid2"><div class="fld"><label for="lFecha">Día</label><input id="lFecha" type="date" max="${hoyISO()}"></div><div class="fld"><label for="lSal">Saldo ese día</label><div class="amount sm"><input id="lSal" inputmode="decimal" placeholder="0"><span>€</span></div></div></div><button type="button" class="btn small ghost" id="lGo">Añadir este saldo</button><p class="err" id="lErr" role="alert"></p></details></div>`;
 }
 function sheetCuenta(c){
   const edit = !!c, s = edit ? saldo(c) : 0, usos = edit ? S.movs.filter(m => m.cuenta === c.id || m.desde === c.id || m.hacia === c.id).length : 0;
@@ -2092,7 +2092,17 @@ function sheetCuenta(c){
       if (!nom){ err.textContent = 'Ponle un nombre.'; return; } if (!isFinite(val)){ err.textContent = 'El saldo no es un número válido.'; return; }
       const now = new Date().toISOString(); let doc = {...(c ? strip(c) : {orden:S.cuentas.length, creado:now}), nombre:nom, tipo:q('#cTipo').value};
       if (!edit || Math.abs(val - s) >= 0.005) doc = {...nuevaLectura(doc, c, val, hoyISO(), now)};
-      closeSheet(); guardar(() => store.set('cuentas', c?.id || uid('c'), doc), edit ? (Math.abs(val - s) >= 0.005 ? 'Saldo ajustado' : 'Cuenta guardada') : 'Cuenta añadida');
+      /* Si has rellenado «Añadir un saldo de otro día» y tocas Guardar, también se guarda */
+      const lf = q('#lFecha')?.value, ls = q('#lSal')?.value.trim(); let extra = '';
+      if (edit && (lf || ls)){
+        const v = parseImporte(ls || '');
+        if (!lf || lf > hoyISO()){ err.textContent = 'Elige el día de ese saldo (hoy o antes).'; return; }
+        if (!isFinite(v)){ err.textContent = 'Escribe el saldo de ese día.'; return; }
+        if (lf >= (doc.fechaBase || '')){ err.textContent = 'Para el saldo de hoy, usa «Saldo hoy».'; return; }
+        doc.historial = [...(doc.historial || c.historial || []).filter(x => x.fecha !== lf), {fecha:lf, saldo:r2(v), ts:lf + 'T23:59:59.999Z'}].sort((a,b) => a.fecha < b.fecha ? -1 : 1);
+        extra = `Añadido el saldo del ${fechaDM(lf)}`;
+      }
+      closeSheet(); guardar(() => store.set('cuentas', c?.id || uid('c'), doc), extra || (edit ? (Math.abs(val - s) >= 0.005 ? 'Saldo ajustado' : 'Cuenta guardada') : 'Cuenta añadida'));
     });
     const del = q('#cDel'); if (del) armar(del, 'Toca otra vez para eliminar', () => { closeSheet(); guardar(() => store.del('cuentas', c.id), 'Cuenta eliminada'); });
     /* Saldos de otros días: añadir uno pasado o borrar uno */
