@@ -10,7 +10,7 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="Contabilidad">
-<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="apple-touch-icon" href="icon-180.png">
 <link rel="icon" type="image/png" href="icon-180.png">
@@ -1060,12 +1060,10 @@ function icoCat(catId, cls = ''){ const n = CAT_IC[catId]; if (n) return `<span 
 const banner = () => S.mode === 'memoria' ? `<p class="banner">Este navegador no deja guardar datos, quizá por la navegación privada. Lo que anotes se perderá al cerrar.</p>`
   : S.mode === 'sin-acceso' ? `<p class="banner">Esta vista ya no tiene acceso a tus datos. Vuelve a abrir la app.</p>` : bannerSync();
 const iniciales = () => esc((S.cfg?.nombre || 'Jordi').trim().slice(0, 2).toUpperCase());
-function vTop(t, o = {}){
-  const lead = o.back ? `<button class="rbtn" data-act="back" aria-label="Volver">${ic('left')}</button>` : `<span class="avatar" aria-hidden="true">${iniciales()}</span>`;
-  return `<header class="top">${lead}<div class="top-t"><h1 class="${o.greet ? 'greet' : ''}">${t}</h1>${o.sub ? `<p class="sub">${o.sub}</p>` : ''}</div><div class="top-a">${o.acts || ''}</div></header>`;
-}
+function vTop(t, o = {}){ return vHdr({title:t, sub:o.sub, greet:o.greet, acts:o.acts, back:o.back}); }
 function vHdr(o){
-  return `<section class="hdr ${o.cls || ''}"><header class="hdr-bar"><span class="avatar" aria-hidden="true">${iniciales()}</span><div class="hdr-t"><h1 class="${o.greet ? 'greet' : ''}">${o.title}</h1>${o.sub ? `<p>${o.sub}</p>` : ''}</div><div class="top-a">${o.acts || ''}</div></header>${o.body || ''}</section>`;
+  const lead = o.back ? `<button class="rbtn" data-act="back" aria-label="Volver">${ic('left')}</button>` : `<span class="avatar" aria-hidden="true">${iniciales()}</span>`;
+  return `<section class="hdr ${o.cls || ''}"><header class="hdr-bar">${lead}<div class="hdr-t"><h1 class="${o.greet ? 'greet' : ''}">${o.title}</h1>${o.sub ? `<p>${o.sub}</p>` : ''}</div><div class="top-a">${o.acts || ''}</div></header>${o.body || ''}</section>`;
 }
 const btnAjustes = () => `<button class="rbtn" data-act="ajustes" aria-label="Ajustes">${ic('gear')}</button>`;
 const btnOjo = () => `<button class="rbtn ${PRIVADO ? 'on' : ''}" data-act="privado" aria-pressed="${PRIVADO}" aria-label="${PRIVADO ? 'Enseñar los importes' : 'Ocultar los importes'}">${ic(PRIVADO ? 'eyeoff' : 'eye')}</button>`;
