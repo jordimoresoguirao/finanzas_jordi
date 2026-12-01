@@ -61,6 +61,9 @@
 }
 *{box-sizing:border-box}
 html{background:var(--bg)}
+/* En las pantallas con cabecera verde, la zona de la hora y la batería también es verde (sin el degradado claro de iOS) */
+html.verde{background:linear-gradient(var(--hero-1) 0 50%,var(--bg) 50% 100%)}
+html.verde body::before{content:"";position:fixed;z-index:45;top:0;left:0;right:0;height:env(safe-area-inset-top,0px);background:var(--hero-1);pointer-events:none}
 body{background:var(--bg);color:var(--ink);font-family:var(--f-body);font-size:13.5px;line-height:1.45;-webkit-text-size-adjust:100%;-webkit-tap-highlight-color:transparent}
 body.noscroll{overflow:hidden}
 h1,h2,h3,p,ul,dl,dd,figure,fieldset{margin:0}
@@ -124,7 +127,7 @@ b{font-weight:700}
 .hsal{text-align:center;margin-top:14px}
 .hsal .k{font-size:13.5px;color:var(--hero-mute)}
 .hsal .big{font-weight:800;font-size:clamp(38px,12.3vw,50px);letter-spacing:-.04em;line-height:1.05;margin-top:4px;font-variant-numeric:tabular-nums}
-.hsal .sub{font-size:13px;color:var(--hero-mute);margin-top:6px;text-wrap:balance}
+.hsal .sub{font-size:13px;color:var(--hero-mute);margin-top:6px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .hsal .sub b{color:var(--hero-pos)} .hsal .sub b.neg{color:var(--hero-warn)}
 .hdr.is-over .hsal .big{color:var(--hero-warn)}
 .hdias{display:grid;grid-template-columns:repeat(7,1fr);gap:6px;margin-top:18px}
@@ -974,6 +977,12 @@ async function generarRecurrentes(){
 /* ===== Render ===== */
 let raf = 0;
 function schedule(){ if (raf) return; raf = requestAnimationFrame(() => { raf = 0; render(); }); }
+/* El color de la barra de arriba del iPhone sigue al de la pantalla: verde si empieza en verde, claro si no */
+function colorArriba(verde){
+  document.documentElement.classList.toggle('verde', verde);
+  const cs = getComputedStyle(document.documentElement), top = (verde ? cs.getPropertyValue('--hero-1') : cs.getPropertyValue('--bg')).trim();
+  document.querySelectorAll('meta[name="theme-color"]').forEach(m => { if (top) m.setAttribute('content', top); });
+}
 function render(){
   const view = $('#view'); const ae = document.activeElement;
   const fid = ae && ae.id && view.contains(ae) ? ae.id : null; let s0 = null, s1 = null;
@@ -981,6 +990,7 @@ function render(){
   let html;
   try { html = (VIEWS[S.tab] || VIEWS.inicio)(); } catch(e){ console.error(e); html = `<div class="card"><h2>Algo ha fallado al dibujar esta pantalla</h2><p class="muted">${esc(e.message)}</p></div>`; }
   view.innerHTML = html;
+  colorArriba(!!view.querySelector('.hdr'));
   const tsel = S.tab === 'stby' ? 'patrimonio' : S.tab;
   document.querySelectorAll('.tab').forEach(b => { if (b.dataset.tab === tsel) b.setAttribute('aria-current','page'); else b.removeAttribute('aria-current'); });
   if (fid){ const el = document.getElementById(fid); if (el){ el.focus({preventScroll:true}); try { if (s0 != null) el.setSelectionRange(s0, s1); } catch {} } }
@@ -1189,13 +1199,12 @@ function vHdrInicio(hoy){
   let cuerpo, over;
   if (modo === 'semana'){
     const e = sobreSemana(hoy), dia = DIAS[sb.dia]; over = e.queda < 0;
-    const sub = over ? `Lo que gastes hasta el ${dia} sale de otro sitio` : e.queda > 0 ? `Unos ${eur(e.porDia)} al día hasta el ${dia}` : `Sobre gastado. Recargas el ${dia}`;
+    const sub = over ? `Hasta el ${dia}, lo que gastes sale de otro sitio` : e.queda > 0 ? `Unos ${eur(e.porDia)} al día hasta el ${dia}` : `Sobre gastado. Recargas el ${dia}`;
     cuerpo = `<div class="hsal"><div class="k">${over ? 'Te has pasado esta semana' : e.aMitad ? 'Te queda en la tarjeta' : 'Te queda esta semana'}</div><div class="big">${eur(over ? -e.queda : e.queda)}</div><div class="sub">${sub}</div></div>`;
   } else {
     const ym = ymOf(hoy), M = sobraMes(hoy); over = M.sobra < 0;
-    const falta = [M.pendFijos && `fijos ${eur(M.pendFijos, {dec:0})}`, M.sobre && `sobre ${eur(M.sobre, {dec:0})}`, M.pendHuchas && `huchas ${eur(M.pendHuchas, {dec:0})}`, M.plan && `planificados ${eur(M.plan, {dec:0})}`].filter(Boolean);
     cuerpo = `<div class="hsal"><div class="k">${over ? 'Este mes te faltarán' : `Te sobrará en ${mesNombre(ym)}`}</div><div class="big">${eur(Math.abs(M.sobra))}</div>
-      <div class="sub">${falta.length ? `Cuando pagues lo que falta: ${falta.join(', ')}.` : 'Ya has pagado todo lo de este mes.'}${M.ahorroMes > 0 ? ` Además, apartas ${eur(M.ahorroMes, {dec:0})} a ${esc(M.ahorroA)}.` : ''}</div></div>`;
+      <div class="sub">${M.pend > 0 ? `Después de pagar los ${eur(M.pend, {dec:0})} que faltan` : 'Ya has pagado todo lo de este mes'}</div></div>`;
   }
   const acc = `<div class="hacc">${haySobre ? `<button data-act="adelanto"><i>${ic('ffwd', 20, 1.9)}</i>Adelantar</button>` : ''}<button data-act="new-tras"><i>${ic('arrows', 21, 1.9)}</i>Traspaso</button><button data-act="stby"><i>${ic('ticket', 21, 1.9)}</i>STBY</button></div>`;
   return vHdr({title:`${saludo()}, ${esc(S.cfg.nombre)}`, sub:fechaLarga(hoy), greet:true, acts:btnOjo() + btnAjustes(), cls:over ? 'is-over' : '', body:seg + cuerpo + acc});
@@ -1212,9 +1221,11 @@ function vPeriodo(hoy){
       <div class="ppie"><div><span>Sobre</span><b>${eur(e.disponible)}</b></div><div><span>Gastado</span><b>${eur(e.gastado)}</b></div></div>${e.adelDe > 0 ? `<p class="pnota">Este sobre es de ${eur(e.disponible)} porque adelantaste ${eur(e.adelDe)} la semana pasada.</p>` : ''}${notas}${heroExtra(sb, e)}</section>`;
   }
   const ym = ymOf(hoy), dia = Number(hoy.slice(8)), dRest = diasMes(ym) - dia, M = sobraMes(hoy), mc = MESES_C[Number(ym.slice(5)) - 1];
+  const falta = [M.pendFijos && `fijos ${eur(M.pendFijos, {dec:0})}`, M.sobre && `sobre ${eur(M.sobre, {dec:0})}`, M.pendHuchas && `huchas ${eur(M.pendHuchas, {dec:0})}`, M.plan && `planificados ${eur(M.plan, {dec:0})}`].filter(Boolean);
   return `<section class="card pcardS" aria-label="Días de este mes"><div class="card-h"><h2>${cap(mesAnyo(ym))}</h2><span class="pquedan">${dRest === 0 ? 'Último día' : dRest === 1 ? 'Queda 1 día' : `Quedan ${dRest} días`}</span></div>
     ${timeline(diasMes(ym), dia - 1, `1 ${mc}`, `${diasMes(ym)} ${mc}`, `Hoy · ${dia}`)}
-    <div class="ppie"><div><span>Ingresos</span><b class="p">${eur(r2(M.ing + M.pendIng), {signo:true})}</b></div><div><span>Gastado y apartado</span><b>${eur(r2(M.gas + M.huchas))}</b></div></div></section>`;
+    <div class="ppie"><div><span>Ingresos</span><b class="p">${eur(r2(M.ing + M.pendIng), {signo:true})}</b></div><div><span>Gastado y apartado</span><b>${eur(r2(M.gas + M.huchas))}</b></div></div>
+    ${falta.length || M.ahorroMes > 0 ? `<p class="pnota">${falta.length ? `Falta por pagar: ${falta.join(', ')}.` : ''}${M.ahorroMes > 0 ? ` Además, apartas ${eur(M.ahorroMes, {dec:0})} a ${esc(M.ahorroA)}.` : ''}</p>` : ''}</section>`;
 }
 function vCargando(){ return vTop('Hola, Jordi', {sub:fechaLarga(hoyISO()), greet:true}) + `<section class="hero" aria-busy="true"><p class="hero-cap">Abriendo tus cuentas…</p><div class="hero-skel"></div></section>`; }
 function vBienvenida(){
