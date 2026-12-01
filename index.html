@@ -1552,16 +1552,17 @@ function destAhorro(ym){
 /* El detalle de una barra: mes cerrado (lo que pasó), en curso (lo que llevas y lo que falta) o previsto */
 function detalleMes(ym, rows){
   const cur = rows[0].ym, fila = (k, v, cls = '') => `<div class="${cls}"><dt>${k}</dt><dd>${eur(v)}</dd></div>`;
-  const huchas = (R, pasado) => (R.hIn ? fila(pasado ? 'Apartaste en huchas' : 'Apartado en huchas', -R.hIn) : '')
-    + (R.hOut ? `<div><dt>${pasado ? 'Sacaste de huchas' : 'Sacado de huchas'}${R.hStby ? `<small>${R.hStby === R.hOut ? 'IRPF del STBY de la nómina' : `${eur(R.hStby)} del IRPF del STBY`}</small>` : ''}</dt><dd>${eur(R.hOut, {signo:true})}</dd></div>` : '');
+  /* El IRPF del STBY que recuperas de su hucha compensa la nómina más baja: se enseña dentro de «Entró». Las huchas, solo lo apartado */
+  const entro = (ing, R) => R.hStby ? `<div><dt>Entró<small>incluye ${eur(R.hStby)} del IRPF del STBY</small></dt><dd>${eur(r2(ing + R.hStby))}</dd></div>` : fila('Entró', ing);
+  const huchas = (R, pasado) => { const out = r2(R.hOut - R.hStby); return (R.hIn ? fila(pasado ? 'Apartaste en huchas' : 'Apartado en huchas', -R.hIn) : '') + (out ? fila(pasado ? 'Sacaste de huchas' : 'Sacado de huchas', out) : ''); };
   let titulo, dl, total, verbo;
   if (ym < cur){
     const R = realMes(ym); titulo = 'mes cerrado'; verbo = 'fueron'; total = ['Te sobró', R.neto];
-    dl = fila('Entró', R.ing) + fila('Gastaste', -R.gas) + huchas(R, true);
+    dl = entro(R.ing, R) + fila('Gastaste', -R.gas) + huchas(R, true);
   } else if (ym === cur){
     const M = sobraMes(hoyISO()); titulo = 'en curso'; verbo = 'van'; total = ['Te sobrará', M.sobra];
     const falta = [M.pendFijos && `fijos ${eur(M.pendFijos, {dec:0})}`, M.sobre && `sobre ${eur(M.sobre, {dec:0})}`, M.pendHuchas && `huchas ${eur(M.pendHuchas, {dec:0})}`, M.plan && `planificados ${eur(M.plan, {dec:0})}`].filter(Boolean);
-    dl = fila('Entró', M.ing) + (M.pendIng ? fila('Falta por cobrar', M.pendIng) : '') + fila('Gastado', -M.gas) + huchas(realMes(ym), false)
+    const RM = realMes(ym); dl = entro(M.ing, RM) + (M.pendIng ? fila('Falta por cobrar', M.pendIng) : '') + fila('Gastado', -M.gas) + huchas(RM, false)
        + (M.pend ? `<div><dt>Falta por pagar<small>${falta.join(' · ')}</small></dt><dd>${eur(-M.pend)}</dd></div>` : '');
   } else {
     const r = rows.find(x => x.ym === ym), n = recargasEnMes(ym, Number(S.cfg.sobre.dia) || 0); titulo = 'previsto'; verbo = 'irán'; total = ['Te sobrará', r.neto];
