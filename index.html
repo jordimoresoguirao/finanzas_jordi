@@ -563,7 +563,7 @@ body.locked{overflow:hidden}
    Lo que marca dónde estás (la pestaña de abajo, el botón de Semana/Mes, Gastos/Ingresos/Futuro) va a su sitio nuevo en 0,25 s,
    la cabecera verde cambia de alto en ese tiempo y el contenido se funde en 0,2 s; 0,1 s después entra el nuevo subiendo 8 px.
    data-vt (en <html>) dice qué se anima: page (cambio de pestaña), push/pop (entrar en Ajustes o STBY y volver), tab (pestañas de Análisis) o periodo (Semana/Mes). */
-html[data-vt] body{background:var(--bg)}
+::view-transition-group(main){background:var(--bg)}
 [data-vt="page"] #view,[data-vt="tab"] #view,[data-vt="push"] #view,[data-vt="pop"] #view{view-transition-name:main}
 [data-vt="page"] #view .hdr,[data-vt="tab"] #view .hdr{view-transition-name:hdr}
 [data-vt="page"] .tab[data-tab="inicio"],[data-vt="push"] .tab[data-tab="inicio"],[data-vt="pop"] .tab[data-tab="inicio"]{view-transition-name:t-inicio}
