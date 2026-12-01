@@ -557,6 +557,34 @@ body.locked{overflow:hidden}
 /* Aviso flotante */
 .toast{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(70px + var(--nav-b));z-index:60;background:var(--inv-bg);color:var(--inv-ink);border-radius:18px;padding:11px 12px 11px 16px;display:flex;gap:12px;align-items:center;width:max-content;max-width:calc(100% - 32px);box-shadow:var(--lift);font-size:12.5px;font-weight:600}
 .toast button{color:var(--inv-ink);font-weight:800;text-decoration:underline;text-underline-offset:3px;padding:4px 6px}
+/* Transiciones al cambiar de pantalla, como en aerovanceMX: Motion Prompt #057 (Tabs) · MIT License (c) 2026 Shohei Ohtaki · https://showheyohtaki.github.io/motion-prompt/#057
+   Lo que marca dónde estás (la pestaña de abajo, el botón de Semana/Mes, Gastos/Ingresos/Futuro) va a su sitio nuevo en 0,25 s,
+   la cabecera verde cambia de alto en ese tiempo y el contenido se funde en 0,2 s; 0,1 s después entra el nuevo subiendo 8 px.
+   data-vt (en <html>) dice qué se anima: page (cambio de pantalla), tab (pestañas de Análisis) o periodo (Semana/Mes). */
+html[data-vt] body{background:var(--bg)}
+[data-vt="page"] #view,[data-vt="tab"] #view{view-transition-name:main}
+[data-vt="page"] #view .hdr,[data-vt="tab"] #view .hdr{view-transition-name:hdr}
+[data-vt="page"] .tab[data-tab="inicio"]{view-transition-name:t-inicio}
+[data-vt="page"] .tab[data-tab="movimientos"]{view-transition-name:t-movs}
+[data-vt="page"] .tab[data-tab="patrimonio"]{view-transition-name:t-pat}
+[data-vt="page"] .tab[data-tab="analisis"]{view-transition-name:t-ana}
+[data-vt="tab"] .hdr .seg button[aria-pressed="true"],[data-vt="periodo"] .hdr .hseg button[aria-pressed="true"]{view-transition-name:seg-ind}
+[data-vt="periodo"] .hsal{view-transition-name:seg-body}
+[data-vt="periodo"] .pcardS{view-transition-name:seg-body2}
+::view-transition-group(t-inicio),::view-transition-group(t-movs),::view-transition-group(t-pat),::view-transition-group(t-ana),::view-transition-group(seg-ind),::view-transition-group(hdr){animation-duration:250ms;animation-timing-function:cubic-bezier(0.65,0,0.35,1)}
+::view-transition-old(t-inicio),::view-transition-new(t-inicio),::view-transition-old(t-movs),::view-transition-new(t-movs),::view-transition-old(t-pat),::view-transition-new(t-pat),::view-transition-old(t-ana),::view-transition-new(t-ana),::view-transition-old(seg-ind),::view-transition-new(seg-ind){animation-duration:250ms}
+::view-transition-old(t-inicio),::view-transition-new(t-inicio),::view-transition-old(t-movs),::view-transition-new(t-movs),::view-transition-old(t-pat),::view-transition-new(t-pat),::view-transition-old(t-ana),::view-transition-new(t-ana){height:100%;object-fit:none;object-position:center}
+::view-transition-old(hdr),::view-transition-new(hdr){height:100%;object-fit:none;object-position:top;animation-duration:250ms}
+/* Mientras cambia de alto, el verde sigue detrás del texto que se funde (sin el curvado blanco de abajo) */
+::view-transition-group(hdr){background:linear-gradient(180deg,var(--hero-1),var(--hero-2)) top/100% calc(100% - 24px) no-repeat}
+::view-transition-group(main),::view-transition-group(seg-body),::view-transition-group(seg-body2){animation:none}
+::view-transition-old(main),::view-transition-old(seg-body),::view-transition-old(seg-body2){animation:vt-out 200ms linear both}
+::view-transition-new(main),::view-transition-new(seg-body),::view-transition-new(seg-body2){animation:vt-in 200ms linear 100ms both}
+::view-transition-old(root){animation:none;mix-blend-mode:normal}
+::view-transition-new(root){animation:vt-swap 100ms steps(1,end) both;mix-blend-mode:normal}
+@keyframes vt-out{to{opacity:0}}
+@keyframes vt-in{from{opacity:0;transform:translateY(8px)}}
+@keyframes vt-swap{from{opacity:0}to{opacity:1}}
 @media (prefers-reduced-motion: reduce){ .lock-dots.shake{animation:none} .sheet{animation:none} details.card>summary .chev{transition:none} .mchips{scroll-behavior:auto} }
 @media (max-width:360px){ .tiles,.grid4{gap:10px} .tile,.mini{padding:12px} .grid2{grid-template-columns:1fr} .kpis{gap:8px} .kpi{padding:12px 10px} }
 </style>
@@ -2813,14 +2841,24 @@ async function exportar(tipo){
 /* ===== Eventos ===== */
 let toastT = 0, toastUndo = null;
 function toast(msg, undo){ const t = $('#toast'); $('#toastMsg').textContent = msg; toastUndo = undo || null; $('#toastUndo').hidden = !undo; t.hidden = false; clearTimeout(toastT); toastT = setTimeout(() => { t.hidden = true; toastUndo = null; }, undo ? 6000 : 3200); }
-function ir(t, apilar){ if (apilar){ if (S.tab !== t) S.hist.push(S.tab); } else S.hist = []; S.tab = t; S.buscar = false; window.scrollTo(0,0); render(); }
+/* Cambio animado (si el móvil lo permite y no has pedido reducir el movimiento). kind: page, tab o periodo */
+let vtSeq = 0;
+function slide(fn, kind){
+  if (!document.startViewTransition || matchMedia('(prefers-reduced-motion: reduce)').matches){ fn(); return; }
+  const root = document.documentElement, id = String(++vtSeq);
+  root.dataset.vt = kind; root.dataset.vtId = id;
+  const vt = document.startViewTransition(fn);
+  vt.ready.catch(() => {});
+  vt.finished.finally(() => { if (root.dataset.vtId === id){ delete root.dataset.vt; delete root.dataset.vtId; } });
+}
+function ir(t, apilar){ if (t === S.tab && !apilar){ window.scrollTo({top:0, behavior:'smooth'}); return; } slide(() => { if (apilar){ if (S.tab !== t) S.hist.push(S.tab); } else S.hist = []; S.tab = t; S.buscar = false; window.scrollTo(0,0); render(); }, 'page'); }
 const ACT = {
   tab: b => ir(b.dataset.tab, false),
   ajustes: () => ir('ajustes', true),
-  back: () => { S.tab = S.hist.pop() || 'inicio'; S.buscar = false; window.scrollTo(0,0); render(); },
-  hero: b => { S.hero = b.dataset.v; render(); },
+  back: () => slide(() => { S.tab = S.hist.pop() || 'inicio'; S.buscar = false; window.scrollTo(0,0); render(); }, 'page'),
+  hero: b => { if ((S.hero || 'semana') === b.dataset.v) return; slide(() => { S.hero = b.dataset.v; render(); }, 'periodo'); },
   'ana-mes': b => { S.anaMes = S.anaMes === b.dataset.ym ? null : b.dataset.ym; render(); },
-  ana: b => { S.ana = b.dataset.v; render(); },
+  ana: b => { if ((S.ana || 'gastos') === b.dataset.v) return; slide(() => { S.ana = b.dataset.v; render(); }, 'tab'); },
   setmes: b => { S.mes = b.dataset.v === ymOf(hoyISO()) ? null : b.dataset.v; render(); },
   buscar: () => { S.buscar = !S.buscar; if (!S.buscar) S.q = ''; render(); if (S.buscar) setTimeout(() => $('#mSearch')?.focus(), 30); },
   limpiar: () => { S.ftipo = ''; S.fcta = ''; S.fcat = ''; S.q = ''; S.buscar = false; render(); },
