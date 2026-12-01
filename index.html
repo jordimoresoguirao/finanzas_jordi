@@ -1505,7 +1505,7 @@ function saldoEn(c, f){
   const sb = S.cfg.sobre, l = lecturasCta(c); if (!l.length) return saldoCuenta(c, S.movs, sb, f);
   let r = null; for (const x of l) if (x.fecha <= f) r = x;
   if (r) return saldoCuenta({...c, saldoBase:r.saldo, fechaBase:r.fecha, baseTs:r.ts}, S.movs, sb, f);
-  const p0 = l[0]; return r2(p0.saldo - saldoCuenta({...c, saldoBase:0, fechaBase:f, baseTs:''}, S.movs, sb, p0.fecha));
+  const p0 = l[0]; return r2(p0.saldo - saldoCuenta({...c, saldoBase:0, fechaBase:f, baseTs:'\uffff'}, S.movs, sb, p0.fecha));
 }
 /* Entre dos lecturas: lo que metiste o sacaste con movimientos y lo que ganó o perdió la cuenta por su cuenta (intereses, bolsa) */
 function tramo(c, a, b){
