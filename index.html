@@ -66,9 +66,9 @@ html.verde{background:linear-gradient(var(--hero-1) 0 50%,var(--bg) 50% 100%)}
 /* iOS 26 ya no usa theme-color: el tono de la zona de la hora lo saca del fondo de la página y de lo que esté fijo arriba.
    En las pantallas verdes, el fondo de la página es verde y el contenido lleva su propio fondo claro */
 html.verde body{background:var(--hero-1)}
-html.verde .wrap{background:var(--bg);min-height:100vh}
+html.verde #view{background:var(--bg);min-height:100vh}
 /* En pantallas anchas (iPad), el fondo claro llega a los lados; en el iPhone no hace falta y estropea las transiciones */
-@media (min-width:561px){html.verde .wrap{box-shadow:0 0 0 100vw var(--bg);clip-path:inset(0 -100vw)}html[data-vt] .wrap{box-shadow:none;clip-path:none}}
+@media (min-width:561px){html.verde #view{box-shadow:0 0 0 100vw var(--bg);clip-path:inset(0 -100vw)}html[data-vt] #view{box-shadow:none;clip-path:none}}
 .topbar{display:none}
 html.verde .topbar{display:block;position:fixed;z-index:45;top:0;left:0;right:0;height:env(safe-area-inset-top,0px);background:var(--hero-1);pointer-events:none}
 body{background:var(--bg);color:var(--ink);font-family:var(--f-body);font-size:13.5px;line-height:1.45;-webkit-text-size-adjust:100%;-webkit-tap-highlight-color:transparent}
