@@ -561,17 +561,12 @@ body.locked{overflow:hidden}
 .toast{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(70px + var(--nav-b));z-index:60;background:var(--inv-bg);color:var(--inv-ink);border-radius:18px;padding:11px 12px 11px 16px;display:flex;gap:12px;align-items:center;width:max-content;max-width:calc(100% - 32px);box-shadow:var(--lift);font-size:12.5px;font-weight:600}
 .toast button{color:var(--inv-ink);font-weight:800;text-decoration:underline;text-underline-offset:3px;padding:4px 6px}
 /* Transiciones, a partir de aerovanceMX: Motion Prompt #057 (Tabs) · MIT License (c) 2026 Shohei Ohtaki · https://showheyohtaki.github.io/motion-prompt/#057
-   Al tocar una pestaña de abajo, Semana/Mes o Gastos/Ingresos/Futuro, solo se desliza el botón marcado (0,3 s); la pantalla cambia al momento.
+   Las pestañas de abajo, Semana/Mes y Gastos/Ingresos/Futuro cambian al momento, sin animación.
    Entrar en Ajustes o STBY: la pantalla llega desde la derecha; al volver, sale hacia la derecha (0,42 s, como en el iPhone).
    La barra de abajo y el + van siempre por encima, sin transparentarse.
-   data-vt (en <html>) dice qué se anima: page (pestañas de abajo), push/pop (Ajustes o STBY), tab (Análisis) o periodo (Semana/Mes). */
+   data-vt (en <html>) es push o pop mientras entras en Ajustes/STBY o vuelves. */
 [data-vt] .navbar{view-transition-name:navbar}
 [data-vt] .fab{view-transition-name:fab}
-[data-vt] .tab[data-tab="inicio"]{view-transition-name:t-inicio}
-[data-vt] .tab[data-tab="movimientos"]{view-transition-name:t-movs}
-[data-vt] .tab[data-tab="patrimonio"]{view-transition-name:t-pat}
-[data-vt] .tab[data-tab="analisis"]{view-transition-name:t-ana}
-[data-vt="tab"] .hdr .seg button[aria-pressed="true"],[data-vt="periodo"] .hdr .hseg button[aria-pressed="true"]{view-transition-name:seg-ind}
 [data-vt="push"] #view,[data-vt="pop"] #view{view-transition-name:main}
 /* La pantalla cambia al momento: la imagen nueva tapa la de antes desde el primer instante */
 ::view-transition-old(root){animation:none;mix-blend-mode:normal;display:none}
@@ -579,10 +574,6 @@ body.locked{overflow:hidden}
 ::view-transition-group(navbar),::view-transition-group(fab){animation:none}
 ::view-transition-old(navbar),::view-transition-old(fab){display:none}
 ::view-transition-new(navbar),::view-transition-new(fab){animation:none}
-/* El botón marcado se desliza a su sitio */
-::view-transition-group(t-inicio),::view-transition-group(t-movs),::view-transition-group(t-pat),::view-transition-group(t-ana),::view-transition-group(seg-ind){animation-duration:300ms;animation-timing-function:cubic-bezier(0.65,0,0.35,1)}
-::view-transition-old(t-inicio),::view-transition-new(t-inicio),::view-transition-old(t-movs),::view-transition-new(t-movs),::view-transition-old(t-pat),::view-transition-new(t-pat),::view-transition-old(t-ana),::view-transition-new(t-ana){height:100%;object-fit:none;object-position:center}
-::view-transition-old(t-inicio),::view-transition-new(t-inicio),::view-transition-old(t-movs),::view-transition-new(t-movs),::view-transition-old(t-pat),::view-transition-new(t-pat),::view-transition-old(t-ana),::view-transition-new(t-ana),::view-transition-old(seg-ind),::view-transition-new(seg-ind){animation-duration:300ms}
 /* Ajustes y STBY: entran desde la derecha; la de antes se aparta un poco y se oscurece levemente */
 ::view-transition-group(main){animation:none;background:var(--bg)}
 [data-vt="push"]::view-transition-new(main){animation:vt-push-in 420ms cubic-bezier(.32,.72,0,1) both;box-shadow:-10px 0 28px rgba(0,0,0,.14)}
@@ -2859,24 +2850,24 @@ async function exportar(tipo){
 /* ===== Eventos ===== */
 let toastT = 0, toastUndo = null;
 function toast(msg, undo){ const t = $('#toast'); $('#toastMsg').textContent = msg; toastUndo = undo || null; $('#toastUndo').hidden = !undo; t.hidden = false; clearTimeout(toastT); toastT = setTimeout(() => { t.hidden = true; toastUndo = null; }, undo ? 6000 : 3200); }
-/* Cambio animado (si el móvil lo permite y no has pedido reducir el movimiento). kind: page, tab o periodo */
+/* Cambio animado (si el móvil lo permite y no has pedido reducir el movimiento). kind: push o pop; sin kind, cambia al momento */
 let vtSeq = 0;
 function slide(fn, kind){
-  if (!document.startViewTransition || matchMedia('(prefers-reduced-motion: reduce)').matches){ fn(); return; }
+  if (!kind || !document.startViewTransition || matchMedia('(prefers-reduced-motion: reduce)').matches){ fn(); return; }
   const root = document.documentElement, id = String(++vtSeq);
   root.dataset.vt = kind; root.dataset.vtId = id;
   const vt = document.startViewTransition(fn);
   vt.ready.catch(() => {});
   vt.finished.finally(() => { if (root.dataset.vtId === id){ delete root.dataset.vt; delete root.dataset.vtId; } });
 }
-function ir(t, apilar){ if (t === S.tab && !apilar){ window.scrollTo({top:0, behavior:'smooth'}); return; } slide(() => { if (apilar){ if (S.tab !== t) S.hist.push(S.tab); } else S.hist = []; S.tab = t; S.buscar = false; window.scrollTo(0,0); render(); }, apilar ? 'push' : 'page'); }
+function ir(t, apilar){ if (t === S.tab && !apilar){ window.scrollTo({top:0, behavior:'smooth'}); return; } slide(() => { if (apilar){ if (S.tab !== t) S.hist.push(S.tab); } else S.hist = []; S.tab = t; S.buscar = false; window.scrollTo(0,0); render(); }, apilar ? 'push' : null); }
 const ACT = {
   tab: b => ir(b.dataset.tab, false),
   ajustes: () => ir('ajustes', true),
   back: () => slide(() => { S.tab = S.hist.pop() || 'inicio'; S.buscar = false; window.scrollTo(0,0); render(); }, 'pop'),
-  hero: b => { if ((S.hero || 'semana') === b.dataset.v) return; slide(() => { S.hero = b.dataset.v; render(); }, 'periodo'); },
+  hero: b => { if ((S.hero || 'semana') === b.dataset.v) return; S.hero = b.dataset.v; render(); },
   'ana-mes': b => { S.anaMes = S.anaMes === b.dataset.ym ? null : b.dataset.ym; render(); },
-  ana: b => { if ((S.ana || 'gastos') === b.dataset.v) return; slide(() => { S.ana = b.dataset.v; render(); }, 'tab'); },
+  ana: b => { if ((S.ana || 'gastos') === b.dataset.v) return; S.ana = b.dataset.v; render(); },
   setmes: b => { S.mes = b.dataset.v === ymOf(hoyISO()) ? null : b.dataset.v; render(); },
   buscar: () => { S.buscar = !S.buscar; if (!S.buscar) S.q = ''; render(); if (S.buscar) setTimeout(() => $('#mSearch')?.focus(), 30); },
   limpiar: () => { S.ftipo = ''; S.fcta = ''; S.fcat = ''; S.q = ''; S.buscar = false; render(); },
