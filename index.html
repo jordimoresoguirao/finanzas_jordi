@@ -486,6 +486,10 @@ a.btn{text-decoration:none;color:inherit}
 .calc dl{display:grid;gap:6px}
 .calc dl div{display:flex;justify-content:space-between;gap:10px}
 .calc dt{color:var(--ink-2)}
+.hlist{display:grid}.hrow{display:flex;align-items:center;gap:10px;padding:9px 0;border-bottom:1px solid var(--line)}.hrow:last-child{border-bottom:0}
+.hrow .lrow-s b{font-weight:700}.hrow .lrow-s b.pos{color:var(--pos)}.hrow .lrow-s b.neg{color:var(--neg)}
+.hrow .x{margin-left:8px;min-width:28px;height:28px;border-radius:999px;color:var(--ink-3);font-size:15px;padding:0 6px}
+.hadd summary{color:var(--accent);font-weight:700;font-size:13.5px;cursor:pointer;padding:6px 0}.hadd[open]{display:grid;gap:8px}
 .calc dt small{display:block;font-size:11.5px;color:var(--ink-3);margin-top:1px}
 .calc dd{font-variant-numeric:tabular-nums;font-weight:600}
 .calc .tot{border-top:1px solid var(--line);padding-top:6px;font-weight:800}
@@ -1221,7 +1225,7 @@ function proximos(hoy, dias = 35){
 function vInicio(){
   if (!S.cfg) return (S.def.cfg || S.mode !== 'db') ? (S.mode === 'cargando' ? vCargando() : vBienvenida()) : vCargando();
   const hoy = hoyISO();
-  return vHdrInicio(hoy) + banner() + vPeriodo(hoy) + vSobrante(hoy) + vNomina(hoy) + vStbyIrpf() + (stbyPend().length ? vStbyMini() : '') + vAvisos(hoy) + vUltimos() + vProximos(hoy);
+  return vHdrInicio(hoy) + banner() + vPeriodo(hoy) + vLecturaMes(hoy) + vSobrante(hoy) + vNomina(hoy) + vStbyIrpf() + (stbyPend().length ? vStbyMini() : '') + vAvisos(hoy) + vUltimos() + vProximos(hoy);
 }
 /* Inicio: lo que te queda (semana o mes) en la cabecera verde, con los atajos debajo */
 function vHdrInicio(hoy){
@@ -1239,6 +1243,26 @@ function vHdrInicio(hoy){
   }
   const acc = `<div class="hacc">${haySobre ? `<button data-act="adelanto"><i>${ic('ffwd', 20, 1.9)}</i>Adelantar</button>` : ''}<button data-act="new-tras"><i>${ic('arrows', 21, 1.9)}</i>Traspaso</button><button data-act="stby"><i>${ic('ticket', 21, 1.9)}</i>STBY</button></div>`;
   return vHdr({title:`${saludo()}, ${esc(S.cfg.nombre)}`, sub:fechaLarga(hoy), greet:true, acts:btnOjo() + btnAjustes(), cls:over ? 'is-over' : '', body:seg + cuerpo + acc});
+}
+/* Del 28 al 5 del mes siguiente, la app pregunta cuánto tienes de verdad en ahorro e inversión (intereses, bolsa) */
+function lecturaPendiente(hoy){
+  const d = Number(hoy.slice(8)), ym = d >= 28 ? ymOf(hoy) : d <= 5 ? addMonths(ymOf(hoy), -1) : null; if (!ym || S.cfg.lecturaVista === ym) return null;
+  const desde = `${ym}-28`, cs = ordenCuentas().filter(c => esAhorro(c) && !lecturasCta(c).some(x => x.fecha >= desde));
+  return cs.length ? {ym, cs} : null;
+}
+function vLecturaMes(hoy){
+  const x = lecturaPendiente(hoy); if (!x) return '';
+  return `<section class="card nudge"><div style="display:grid;gap:6px"><h2 class="big">¿Cuánto tienes en ${x.cs.length === 1 ? esc(x.cs[0].nombre) : 'tus inversiones'}?</h2><p class="muted">Cierre de ${mesNombre(x.ym)}. Mira cada app y pon lo que tienes hoy: así la app separa lo que aportaste de lo que ganaste o perdiste.</p></div>
+    <div class="form">${x.cs.map(c => `<div class="fld"><label for="lm-${esc(c.id)}">${esc(c.nombre)}</label><div class="amount sm"><input id="lm-${esc(c.id)}" data-lm="${esc(c.id)}" inputmode="decimal" value="${fmtIn(saldo(c))}"><span>€</span></div></div>`).join('')}</div>
+    <div class="recbtns"><button class="btn primary" data-act="lectura-si">Guardar</button><button class="btn ghost" data-act="lectura-no">Ahora no</button></div></section>`;
+}
+async function cerrarLectura(guardarla){
+  const hoy = hoyISO(), x = lecturaPendiente(hoy); if (!x) return;
+  if (!guardarla) return guardar(() => store.setCfg({...S.cfg, lecturaVista:x.ym}), 'Vale, te lo pregunto el mes que viene');
+  const now = new Date().toISOString(), vals = x.cs.map(c => [c, parseImporte($(`[data-lm="${CSS.escape(c.id)}"]`)?.value || '')]);
+  if (vals.some(([, v]) => !isFinite(v))) return toast('Revisa los importes: alguno no es un número.');
+  await guardar(async () => { for (const [c, v] of vals) await store.set('cuentas', c.id, nuevaLectura(strip(c), c, v, hoy, now)); },
+    `Guardado. ${vals.map(([c, v]) => { const g = r2(v - saldo(c)); return `${c.nombre}: ${g >= 0 ? '+' : ''}${fmtIn(g)} €`; }).join(' · ')}`);
 }
 /* Debajo del verde, en blanco: los días de la semana o del mes, con el de hoy marcado, y lo que llevas */
 function vPeriodo(hoy){
@@ -1457,9 +1481,33 @@ function patData(){
   return {groups, debe, pend, deu, totD, activos, neto:r2(activos - totD)};
 }
 /* Patrimonio en una fecha pasada (desde que pusiste los saldos) y previsto a 12 meses */
+/* Lecturas de una cuenta: cada vez que pones su saldo real (el de hoy es la última). Antes se perdía la anterior al ajustar */
+function lecturasCta(c){
+  const l = [...(c.historial || [])];
+  if (c.fechaBase) l.push({fecha:c.fechaBase, saldo:Number(c.saldoBase) || 0, ts:c.baseTs || '', actual:true});
+  l.sort((a,b) => a.fecha < b.fecha ? -1 : a.fecha > b.fecha ? 1 : (a.ts || '') < (b.ts || '') ? -1 : 1);
+  return l;
+}
+/* Saldo de una cuenta un día: desde la última lectura de antes hacia delante; si es anterior a todas, desde la primera hacia atrás */
+function saldoEn(c, f){
+  const sb = S.cfg.sobre, l = lecturasCta(c); if (!l.length) return saldoCuenta(c, S.movs, sb, f);
+  let r = null; for (const x of l) if (x.fecha <= f) r = x;
+  if (r) return saldoCuenta({...c, saldoBase:r.saldo, fechaBase:r.fecha, baseTs:r.ts}, S.movs, sb, f);
+  const p0 = l[0]; return r2(p0.saldo - saldoCuenta({...c, saldoBase:0, fechaBase:f, baseTs:''}, S.movs, sb, p0.fecha));
+}
+/* Entre dos lecturas: lo que metiste o sacaste con movimientos y lo que ganó o perdió la cuenta por su cuenta (intereses, bolsa) */
+function tramo(c, a, b){
+  const aportado = saldoCuenta({...c, saldoBase:0, fechaBase:a.fecha, baseTs:a.ts}, S.movs, S.cfg.sobre, b.fecha);
+  return {desde:a.fecha, hasta:b.fecha, aportado:r2(aportado), gana:r2(b.saldo - a.saldo - aportado), saldo:b.saldo};
+}
+function rendimiento(c){
+  const l = lecturasCta(c), t = []; for (let i = 1; i < l.length; i++) t.push(tramo(c, l[i-1], l[i]));
+  const gana = r2(t.reduce((a,x) => a + x.gana, 0)), aport = l.length ? r2(saldo(c) - l[0].saldo - gana) : 0;
+  return {tramos:t, gana, ultimo:t[t.length - 1] || null, base:l[0] || null, aport};
+}
 function nwEn(f){
   let v = 0;
-  for (const c of S.cuentas) v += !c.fechaBase || c.fechaBase <= f ? saldoCuenta(c, S.movs, S.cfg.sobre, f) : (Number(c.saldoBase) || 0);
+  for (const c of S.cuentas) v += saldoEn(c, f);
   for (const d of S.deudas) v -= !d.fechaCapital || d.fechaCapital <= f ? estadoDeuda(d, S.movs, f).pendiente : (Number(d.capital) || 0);
   for (const t of S.stby) if (t.fecha <= f && !(t.cobrado && t.fechaCobro && t.fechaCobro <= f)) v += t.cobrar;
   return r2(v);
@@ -1537,7 +1585,7 @@ function grupoHTML(k){
   if (k === 'deu'){ const hoy = hoyISO(); return `<div class="form"><div>${S.deudas.map(d => { const e = estadoDeuda(d, S.movs, hoy); return `<button class="prow" data-act="edit-deuda" data-id="${esc(d.id)}"><span class="lrow-main"><span class="lrow-t">${esc(d.nombre)}</span><span class="lrow-s">${isFinite(e.cuotasRest) ? `${e.cuotasRest} cuotas de ${eur(d.cuota)}` : 'Revisa la cuota'}</span></span><span class="lrow-v neg">${eur(-e.pendiente)}<span class="chev">›</span></span></button>`; }).join('') || '<p class="muted">Sin préstamos.</p>'}</div><button class="btn ghost" data-act="new-deuda">+ Añadir préstamo</button></div>`; }
   const g = GRUPOS.find(x => x.k === k); if (!g) return '';
   const cs = ordenCuentas().filter(g.f);
-  return `<div class="form"><div>${cs.map(c => { const s = saldo(c); return `<button class="prow" data-act="edit-cuenta" data-id="${esc(c.id)}"><span class="lrow-main"><span class="lrow-t">${esc(c.nombre)}</span><span class="lrow-s">${CTA_L[c.tipo] || ''}</span></span><span class="lrow-v ${s < 0 ? 'neg' : ''}">${eur(s)}<span class="chev">›</span></span></button>`; }).join('') || '<p class="muted">Aún no tienes cuentas de este tipo.</p>'}</div>
+  return `<div class="form"><div>${cs.map(c => { const s = saldo(c), u = esAhorro(c) ? rendimiento(c).ultimo : null; return `<button class="prow" data-act="edit-cuenta" data-id="${esc(c.id)}"><span class="lrow-main"><span class="lrow-t">${esc(c.nombre)}</span><span class="lrow-s">${u ? `Del ${fechaDM(u.desde)} al ${fechaDM(u.hasta)}: ${u.gana >= 0 ? 'ganó' : 'perdió'} ${eur(Math.abs(u.gana))}` : CTA_L[c.tipo] || ''}</span></span><span class="lrow-v ${s < 0 ? 'neg' : ''}">${eur(s)}<span class="chev">›</span></span></button>`; }).join('') || '<p class="muted">Aún no tienes cuentas de este tipo.</p>'}</div>
     <p class="note">Toca una cuenta para cambiar su nombre, su tipo o ajustar el saldo al real del banco.</p><button class="btn ghost" data-act="new-cuenta">+ Añadir cuenta</button></div>`;
 }
 function sheetGrupo(k){ const t = k === 'deu' ? 'Deudas' : (GRUPOS.find(x => x.k === k)?.n || 'Cuentas'); openSheet(t, grupoHTML(k)); S.sheetKind = 'grupo:' + k; }
@@ -2010,22 +2058,52 @@ function sheetPlan(p, tipoIni){
 }
 
 /* Cuenta */
+/* Pone una lectura nueva como saldo de hoy y guarda la anterior en el histórico (si era de otro día) */
+function nuevaLectura(doc, c, val, fecha, ts){
+  let hist = [...(c?.historial || [])];
+  if (c?.fechaBase && c.fechaBase !== fecha) hist.push({fecha:c.fechaBase, saldo:Number(c.saldoBase) || 0, ts:c.baseTs || ''});
+  hist = hist.filter((x, i, a) => a.findIndex(y => y.fecha === x.fecha) === i).sort((a,b) => a.fecha < b.fecha ? -1 : 1);
+  return {...doc, historial:hist, saldoBase:r2(val), fechaBase:fecha, baseTs:ts};
+}
+/* El histórico de una cuenta dentro de su ficha: cada lectura y, en ahorro e inversión, lo que aportaste y lo que ganó */
+function historialHTML(c){
+  const l = lecturasCta(c), inv = esAhorro(c), sig = v => `<b class="${v < 0 ? 'neg' : 'pos'}">${eur(v, {signo:true})}</b>`;
+  if (!l.length) return '';
+  const filas = l.map((x, i) => { const t = i ? tramo(c, l[i-1], x) : null;
+    return `<div class="hrow"><span class="lrow-main"><span class="lrow-t">${fechaDM(x.fecha)} ${x.fecha.slice(0, 4)}</span><span class="lrow-s">${t ? (inv ? `Aportaste ${eur(t.aportado, {signo:true})} · ${t.gana >= 0 ? 'ganó' : 'perdió'} ${sig(t.gana)}` : `Movimientos ${eur(t.aportado, {signo:true})}${Math.abs(t.gana) >= 0.005 ? ` · ajuste ${eur(t.gana, {signo:true})}` : ''}`) : 'Primer saldo que pusiste'}</span></span><span class="lrow-v">${eur(x.saldo)}${x.actual ? '' : `<button type="button" class="x" data-borra-lec="${esc(x.fecha)}" aria-label="Borrar este saldo">×</button>`}</span></div>`; }).reverse().join('');
+  const R = rendimiento(c);
+  const resumen = inv && R.tramos.length ? `<p class="note">Desde el ${fechaDM(R.base.fecha)}: aportaste ${eur(R.aport, {signo:true})} y ${R.gana >= 0 ? 'ganó' : 'perdió'} ${sig(R.gana)}${R.base.saldo + R.aport > 0 ? ` (${(R.gana/(R.base.saldo + R.aport)*100).toFixed(1).replace('.', ',')} %)` : ''}.</p>` : '';
+  return `<div class="fld"><span class="lbl">Histórico de saldos</span>${resumen}<div class="hlist">${filas}</div>
+    <details class="hadd"><summary>+ Añadir un saldo de otro día</summary><div class="grid2"><div class="fld"><label for="lFecha">Día</label><input id="lFecha" type="date" max="${hoyISO()}"></div><div class="fld"><label for="lSal">Saldo ese día</label><div class="amount sm"><input id="lSal" inputmode="decimal" placeholder="0"><span>€</span></div></div></div><button type="button" class="btn small ghost" id="lGo">Añadir</button><p class="err" id="lErr" role="alert"></p></details></div>`;
+}
 function sheetCuenta(c){
   const edit = !!c, s = edit ? saldo(c) : 0, usos = edit ? S.movs.filter(m => m.cuenta === c.id || m.desde === c.id || m.hacia === c.id).length : 0;
   openSheet(edit ? c.nombre : 'Nueva cuenta', `<form id="fCta" class="form" novalidate>
     <div class="fld"><label for="cNom">Nombre</label><input id="cNom" autocomplete="off" placeholder="Ej: Hucha Viajes" value="${esc(c?.nombre || '')}"></div>
     <div class="fld"><label for="cTipo">Tipo</label><select id="cTipo">${Object.entries(CTA_L).map(([v,l]) => `<option value="${v}" ${v === (c?.tipo || 'hucha') ? 'selected' : ''}>${l}</option>`).join('')}</select><span class="note">Hucha para gastos: dinero apartado para gastarlo en algo concreto (Fiesta, Viajes); usarlo es normal. Ahorro e inversión: lo que no deberías tocar; si sacas de aquí, la app lo marca en rojo.</span></div>
     <div class="fld"><label for="cSal">Saldo hoy</label><div class="amount sm"><input id="cSal" inputmode="decimal" placeholder="0" value="${edit ? fmtIn(s) : ''}"><span>€</span></div><span class="note">${edit ? 'Si no cuadra con el banco, pon aquí el saldo real. Lo que anotes desde ahora se suma o resta solo.' : 'Lo que tengas hoy. Desde aquí, la app suma y resta lo que anotes.'}</span></div>
+    ${edit ? historialHTML(c) : ''}
     ${actions(edit)}${edit ? `<button type="button" class="btn danger" id="cDel">Eliminar cuenta</button>${usos ? `<p class="note" style="text-align:center">Tiene ${usos} movimientos; se quedan, pero sin cuenta.</p>` : ''}` : ''}</form>`, root => {
     const q = x => root.querySelector(x);
     q('#fCta').addEventListener('submit', async e => {
       e.preventDefault(); const err = q('.err'), nom = q('#cNom').value.trim(), val = q('#cSal').value.trim() === '' ? 0 : parseImporte(q('#cSal').value);
       if (!nom){ err.textContent = 'Ponle un nombre.'; return; } if (!isFinite(val)){ err.textContent = 'El saldo no es un número válido.'; return; }
       const now = new Date().toISOString(); let doc = {...(c ? strip(c) : {orden:S.cuentas.length, creado:now}), nombre:nom, tipo:q('#cTipo').value};
-      if (!edit || Math.abs(val - s) >= 0.005) doc = {...doc, saldoBase:r2(val), fechaBase:hoyISO(), baseTs:now};
+      if (!edit || Math.abs(val - s) >= 0.005) doc = {...nuevaLectura(doc, c, val, hoyISO(), now)};
       closeSheet(); guardar(() => store.set('cuentas', c?.id || uid('c'), doc), edit ? (Math.abs(val - s) >= 0.005 ? 'Saldo ajustado' : 'Cuenta guardada') : 'Cuenta añadida');
     });
     const del = q('#cDel'); if (del) armar(del, 'Toca otra vez para eliminar', () => { closeSheet(); guardar(() => store.del('cuentas', c.id), 'Cuenta eliminada'); });
+    /* Saldos de otros días: añadir uno pasado o borrar uno */
+    q('#lGo')?.addEventListener('click', () => {
+      const f = q('#lFecha').value, v = parseImporte(q('#lSal').value), e2 = q('#lErr'); e2.textContent = '';
+      if (!f || f > hoyISO()){ e2.textContent = 'Elige un día de hoy o de antes.'; return; } if (!isFinite(v)){ e2.textContent = 'Escribe el saldo de ese día.'; return; }
+      if (f >= (c.fechaBase || '')){ e2.textContent = 'Para el saldo de hoy, usa «Saldo hoy» de arriba.'; return; }
+      const hist = [...(c.historial || []).filter(x => x.fecha !== f), {fecha:f, saldo:r2(v), ts:f + 'T23:59:59.999Z'}].sort((a,b) => a.fecha < b.fecha ? -1 : 1);
+      closeSheet(); guardar(() => store.set('cuentas', c.id, {...strip(c), historial:hist}), `Añadido el saldo del ${fechaDM(f)}`);
+    });
+    root.addEventListener('click', ev => { const b = ev.target.closest('[data-borra-lec]'); if (!b) return; ev.preventDefault();
+      if (!b.dataset.armed){ b.dataset.armed = '1'; b.textContent = '¿Borrar?'; return; }
+      const f = b.dataset.borraLec; closeSheet(); guardar(() => store.set('cuentas', c.id, {...strip(c), historial:(c.historial || []).filter(x => x.fecha !== f)}), 'Saldo borrado'); });
   });
 }
 
@@ -2885,6 +2963,7 @@ const ACT = {
   'irpf-si': () => cerrarIrpf(true), 'irpf-no': () => cerrarIrpf(false), 'sobra-si': () => cerrarSobrante(true), 'sobra-no': () => cerrarSobrante(false),
   setup: () => sheetSetup(),
   'cat-movs': b => sheetCatMovs(b.dataset.id, b.dataset.ym, b.dataset.t),
+  'lectura-si': () => cerrarLectura(true), 'lectura-no': () => cerrarLectura(false),
   'sheet-sobre': () => sheetSobre(), 'sheet-sueldo': () => sheetSueldo(), 'sheet-cats': () => sheetCats(),
   'new-rec': b => sheetRec(null, b.dataset.t), 'edit-rec': b => { const r = S.recs.find(x => x.id === b.dataset.id); if (r) sheetRec(r); },
   'toggle-rec': b => { const rc = S.recs.find(x => x.id === b.dataset.id); if (!rc) return; const on = rc.activo === false; guardar(() => store.set('rec', rc.id, {...strip(rc), activo:on}), on ? 'Fijo reanudado' : 'Fijo en pausa').then(ok => { if (ok && on) setTimeout(generarRecurrentes, 400); }); },
