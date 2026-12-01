@@ -307,6 +307,7 @@ label.prow{cursor:pointer}
 .mini .s{font-size:11px;color:var(--ink-3)}
 .spark{width:100%;height:46px;display:block}
 .spark rect{fill:var(--accent-soft)} .spark rect.cur{fill:var(--accent)}
+.spark-l{display:grid;grid-template-columns:repeat(6,1fr);font-size:10.5px;color:var(--ink-3);text-align:center;margin-top:-2px}.spark-l .cur{color:var(--ink);font-weight:700}
 .ringw{display:flex;align-items:center;gap:10px}
 .ring{width:54px;height:54px;flex:none}
 .ring .t{fill:none;stroke:var(--surface-2);stroke-width:7}
@@ -1123,7 +1124,7 @@ function movRow(m, o = {}){
     icon = `<span class="ico ${sac ? 'al' : 'tr'}">${ic('arrows')}</span>`; amt = eur(m.importe); if (sac) cls = 'neg';
   } else {
     title = m.detalle || catNombre(m.cat);
-    sub = catNombre(m.cat) + (o.fecha ? '' : (m.cuenta ? ' · ' + ctaNombre(m.cuenta) : ''));
+    sub = o.sinCat ? (m.cuenta ? ctaNombre(m.cuenta) : '') : catNombre(m.cat) + (o.fecha ? '' : (m.cuenta ? ' · ' + ctaNombre(m.cuenta) : ''));
     icon = icoCat(m.cat, m.tipo === 'ingreso' ? 'in' : '');
     amt = m.tipo === 'gasto' ? eur(-m.importe) : eur(m.importe, {signo:true}); if (m.tipo === 'ingreso') cls = 'pos';
   }
@@ -1626,14 +1627,24 @@ function catRows(r, ym, tipo){
   return rows.map(x => {
     const over = x.p > 0 && x.v > x.p + .005, ratio = x.p > 0 ? x.v/x.p : x.v/max;
     let racha = 0; if (over){ let m = ym; while (m >= first && racha < 24){ if (((pm[m]||{})[x.id]||0) > x.p + .005) racha++; else break; m = addMonths(m, -1); } }
-    return `<div class="row grp">${icoCat(x.id === '_' ? null : x.id, tipo === 'ingreso' ? 'in' : '')}<span class="r-main"><span class="grp-top"><span class="r-t">${esc(x.nombre)}</span><span class="r-v">${eur(x.v)}${x.p > 0 ? `<small>de ${eur(x.p, {dec:0})}</small>` : ''}</span></span><span class="gbar ${over ? 'over' : x.p > 0 && ratio > .85 ? 'tight' : ''}"><i style="width:${(Math.min(ratio, 1)*100).toFixed(1)}%"></i></span>${over ? `<span class="cat-note" style="margin:0">Te has pasado ${eur(x.v - x.p, {dec:0})}${racha > 1 ? ` · ${racha} meses seguidos` : ''}</span>` : ''}</span></div>`;
+    return `<button class="row grp" data-act="cat-movs" data-id="${esc(x.id)}" data-ym="${ym}" data-t="${tipo}">${icoCat(x.id === '_' ? null : x.id, tipo === 'ingreso' ? 'in' : '')}<span class="r-main"><span class="grp-top"><span class="r-t">${esc(x.nombre)}</span><span class="r-v">${eur(x.v)}${x.p > 0 ? `<small>de ${eur(x.p, {dec:0})}</small>` : ''}</span></span><span class="gbar ${over ? 'over' : x.p > 0 && ratio > .85 ? 'tight' : ''}"><i style="width:${(Math.min(ratio, 1)*100).toFixed(1)}%"></i></span>${over ? `<span class="cat-note" style="margin:0">Te has pasado ${eur(x.v - x.p, {dec:0})}${racha > 1 ? ` · ${racha} meses seguidos` : ''}</span>` : ''}</span><span class="chev">${ic('right', 20)}</span></button>`;
   }).join('');
+}
+/* Los movimientos de una categoría en un mes, con su total y, si tiene, su presupuesto */
+function sheetCatMovs(id, ym, tipo){
+  const c = S.cfg.categorias.find(x => x.id === id), nombre = c ? c.nombre : (id === '_' ? 'Sin categoría' : 'Categoría borrada');
+  const l = S.movs.filter(m => m.tipo === tipo && mesDe(m) === ym && (m.cat || '_') === id).sort((a,b) => a.fecha < b.fecha ? 1 : a.fecha > b.fecha ? -1 : (b.creado || '') < (a.creado || '') ? -1 : 1);
+  const tot = r2(l.reduce((a,m) => a + m.importe, 0)), p = tipo === 'gasto' ? (c?.presupuesto || 0) : 0;
+  const pres = p > 0 ? `<p class="muted">${tot > p + .005 ? `Te has pasado ${eur(tot - p)} de los ${eur(p, {dec:0})} de presupuesto.` : `Te quedan ${eur(p - tot)} de los ${eur(p, {dec:0})} de presupuesto.`}</p>` : '';
+  openSheet(`${nombre} · ${mesNombre(ym)}`, `<div class="form"><div class="total" style="padding:0"><b class="${tipo === 'ingreso' ? 'pos' : ''}">${tipo === 'gasto' ? eur(-tot) : eur(tot, {signo:true})}</b><span class="muted">${l.length} ${l.length === 1 ? 'movimiento' : 'movimientos'} en ${mesNombre(ym)}</span></div>${pres}
+    ${l.length ? `<div class="rows">${l.map(m => movRow(m, {fecha:true, sinCat:true})).join('')}</div>` : `<p class="muted">Aún no hay nada en ${mesNombre(ym)}.</p>`}</div>`);
 }
 function vAnaGastos(ym, cur, hoy){
   const r = resumenMes(ym, S.movs, ctasMap()), cmp = ym > cur ? `El mes que viene: de momento, lo que ya cuenta en ${mesNombre(ym)}` : comparaMes(r.gas, ym, 'gas');
-  const hist = []; for (let k = 5; k >= 0; k--){ const m = addMonths(ym, -k); hist.push({m, v:resumenMes(m, S.movs, ctasMap()).gas}); }
-  const mx = Math.max(1, ...hist.map(h => h.v)), bw = 26, gap = (300 - bw*6)/5;
-  const spark = `<svg class="spark" viewBox="0 0 300 46" preserveAspectRatio="none" aria-hidden="true">${hist.map((h, i) => { const hh = Math.max(h.v/mx*42, h.v > 0 ? 3 : 1.5); return `<rect class="${h.m === ym ? 'cur' : ''}" x="${(i*(bw + gap)).toFixed(1)}" y="${(46 - hh).toFixed(1)}" width="${bw}" height="${hh.toFixed(1)}" rx="4"/>`; }).join('')}</svg>`;
+  const hist = [], ini = inicioApp(); for (let k = 5; k >= 0; k--){ const m = addMonths(ym, -k); if (m >= ini) hist.push({m, v:resumenMes(m, S.movs, ctasMap()).gas}); }
+  const mx = Math.max(1, ...hist.map(h => h.v)), slot = 300/6, bw = 26;
+  const spark = `<svg class="spark" viewBox="0 0 300 46" preserveAspectRatio="none" aria-hidden="true">${hist.map((h, i) => { const hh = Math.max(h.v/mx*42, h.v > 0 ? 3 : 1.5); return `<rect class="${h.m === ym ? 'cur' : ''}" x="${((i + 6 - hist.length)*slot + (slot - bw)/2).toFixed(1)}" y="${(46 - hh).toFixed(1)}" width="${bw}" height="${hh.toFixed(1)}" rx="4"/>`; }).join('')}</svg>
+    <span class="spark-l">${'<span></span>'.repeat(6 - hist.length)}${hist.map(h => `<span class="${h.m === ym ? 'cur' : ''}">${MESES_C[Number(h.m.slice(5)) - 1]}</span>`).join('')}</span>`;
   const conP = S.cfg.categorias.filter(c => c.tipo === 'gasto' && c.presupuesto > 0 && !c.oculta), dentro = conP.filter(c => (r.porCat[c.id] || 0) <= c.presupuesto + .005).length;
   const ahorro = r.ing > 0 ? r.neto/r.ing : null, C = 2*Math.PI*22, fr = ahorro == null ? 0 : Math.min(Math.max(Math.abs(ahorro), 0), 1);
   const ring = `<svg class="ring" viewBox="0 0 54 54" aria-hidden="true"><circle class="t" cx="27" cy="27" r="22"/><circle class="v ${ahorro != null && ahorro < 0 ? 'neg' : ''}" cx="27" cy="27" r="22" stroke-dasharray="${(fr*C).toFixed(1)} ${C.toFixed(1)}" transform="rotate(-90 27 27)"/></svg>`;
@@ -1641,7 +1652,7 @@ function vAnaGastos(ym, cur, hoy){
   const rows = catRows(r, ym, 'gasto');
   return `<div class="total"><span class="kicker">Gastos de ${mesNombre(ym)}</span><b>${eur(r.gas)}</b>${cmp ? `<span class="muted">${cmp}</span>` : ''}</div>
    <div class="grid4">
-     <div class="mini"><span class="mini-h">Tendencia</span>${spark}<span class="s">Últimos 6 meses</span></div>
+     <div class="mini"><span class="mini-h">Tendencia</span>${spark}<span class="s">Gastos de cada mes${hist.length < 6 ? ', desde que empezaste' : ''}</span></div>
      <button class="mini" data-act="sheet-cats"><span class="mini-h">Presupuestos ${ic('right', 18)}</span>${conP.length ? `<span class="v">${dentro} de ${conP.length}</span><span class="s">categorías dentro del límite</span>` : '<span class="v acc">Crear uno</span><span class="s">Pon un límite al mes a tus categorías</span>'}</button>
      <div class="mini"><span class="mini-h">Ahorro</span><span class="ringw">${ring}<span><span class="v">${ahorro == null ? '—' : pct(ahorro).replace('-', '−')}</span><span class="s" style="display:block">de lo que entra</span></span></span></div>
      <button class="mini" data-act="fijos"><span class="mini-h">Gastos fijos ${ic('right', 18)}</span><span class="v">${eur(fijos, {dec:0})}</span><span class="s">${ym === cur ? 'este mes, con lo que falta' : ym > cur ? 'previstos para ' + mesNombre(ym) : 'en ' + mesNombre(ym)}</span></button>
@@ -2882,6 +2893,7 @@ const ACT = {
   'cobrar-stby': b => sheetCobro(String(b.dataset.ids || '').split(',')),
   'irpf-si': () => cerrarIrpf(true), 'irpf-no': () => cerrarIrpf(false), 'sobra-si': () => cerrarSobrante(true), 'sobra-no': () => cerrarSobrante(false),
   setup: () => sheetSetup(),
+  'cat-movs': b => sheetCatMovs(b.dataset.id, b.dataset.ym, b.dataset.t),
   'sheet-sobre': () => sheetSobre(), 'sheet-sueldo': () => sheetSueldo(), 'sheet-cats': () => sheetCats(),
   'new-rec': b => sheetRec(null, b.dataset.t), 'edit-rec': b => { const r = S.recs.find(x => x.id === b.dataset.id); if (r) sheetRec(r); },
   'toggle-rec': b => { const rc = S.recs.find(x => x.id === b.dataset.id); if (!rc) return; const on = rc.activo === false; guardar(() => store.set('rec', rc.id, {...strip(rc), activo:on}), on ? 'Fijo reanudado' : 'Fijo en pausa').then(ok => { if (ok && on) setTimeout(generarRecurrentes, 400); }); },
