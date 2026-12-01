@@ -63,7 +63,12 @@
 html{background:var(--bg)}
 /* En las pantallas con cabecera verde, la zona de la hora y la batería también es verde (sin el degradado claro de iOS) */
 html.verde{background:linear-gradient(var(--hero-1) 0 50%,var(--bg) 50% 100%)}
-html.verde body::before{content:"";position:fixed;z-index:45;top:0;left:0;right:0;height:env(safe-area-inset-top,0px);background:var(--hero-1);pointer-events:none}
+/* iOS 26 ya no usa theme-color: el tono de la zona de la hora lo saca del fondo de la página y de lo que esté fijo arriba.
+   En las pantallas verdes, el fondo de la página es verde y el contenido lleva su propio fondo claro */
+html.verde body{background:var(--hero-1)}
+html.verde .wrap{background:var(--bg);min-height:100vh;box-shadow:0 0 0 100vw var(--bg);clip-path:inset(0 -100vw)}
+.topbar{display:none}
+html.verde .topbar{display:block;position:fixed;z-index:45;top:0;left:0;right:0;height:env(safe-area-inset-top,0px);background:var(--hero-1);pointer-events:none}
 body{background:var(--bg);color:var(--ink);font-family:var(--f-body);font-size:13.5px;line-height:1.45;-webkit-text-size-adjust:100%;-webkit-tap-highlight-color:transparent}
 body.noscroll{overflow:hidden}
 h1,h2,h3,p,ul,dl,dd,figure,fieldset{margin:0}
@@ -570,6 +575,7 @@ body.locked{overflow:hidden}
   </div>
 </div>
 
+<div class="topbar" aria-hidden="true"></div>
 <div class="wrap" id="view" aria-live="polite"></div>
 
 <nav class="nav" aria-label="Secciones">
