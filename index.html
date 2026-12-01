@@ -1583,7 +1583,7 @@ function vFuturo(){
     <div class="legend"><span><i class="lg-real"></i>Mes cerrado</span><span><i class="lg-proj"></i>Previsto</span></div>
     ${chartSVG(bars, S.anaMes)}
     <div class="split"><p>${hist.length ? (hist.length === 1 ? `Sobró en ${mesNombre(hist[0].ym)}` : `Sobró ${MESES_C[Number(hist[0].ym.slice(5))-1]}–${MESES_C[Number(hist[hist.length-1].ym.slice(5))-1]}`) : `Previsto en ${mesNombre(cur)}`}<b class="${(hist.length ? sumHist : rows[0].neto) < 0 ? 'neg' : ''}">${eur(hist.length ? sumHist : rows[0].neto, {dec:0})}</b></p><p>Próximos 6 meses<b class="${next6 < 0 ? 'neg' : ''}">${eur(next6, {dec:0})}</b></p></div>
-    ${S.anaMes && bars.some(x => x.ym === S.anaMes) ? detalleMes(S.anaMes, rows) : '<p class="muted">Toca una barra para ver de dónde sale.</p>'}
+    ${S.anaMes && bars.some(x => x.ym === S.anaMes) ? detalleMes(S.anaMes, rows) : ''}
     ${!S.recs.length ? `<p class="banner">Aún no tienes fijos. Añade la nómina y los gastos fijos para que la proyección tenga sentido.</p>` : ''}</section>
    <section class="card"><h2>Mes a mes</h2>
     <p class="muted">Con los precios de hoy.${menosIpc >= 1 ? ` Si los precios suben como el IPC (${fmtIn(ipcAnual())} % al año), el sobre y tus gastos fijos costarán algo más: en 12 meses ahorrarías unos ${eur(menosIpc, {dec:0})} menos.` : ''}</p>
