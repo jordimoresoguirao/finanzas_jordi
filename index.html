@@ -1244,27 +1244,37 @@ function vHdrInicio(hoy){
   const acc = `<div class="hacc">${haySobre ? `<button data-act="adelanto"><i>${ic('ffwd', 20, 1.9)}</i>Adelantar</button>` : ''}<button data-act="new-tras"><i>${ic('arrows', 21, 1.9)}</i>Traspaso</button><button data-act="stby"><i>${ic('ticket', 21, 1.9)}</i>STBY</button></div>`;
   return vHdr({title:`${saludo()}, ${esc(S.cfg.nombre)}`, sub:fechaLarga(hoy), greet:true, acts:btnOjo() + btnAjustes(), cls:over ? 'is-over' : '', body:seg + cuerpo + acc});
 }
-/* El último día de cada mes, la app pregunta cuánto tienes de verdad en ahorro e inversión (intereses, bolsa), antes del traspaso del día 1.
-   Si ese día no contestas, lo sigue preguntando hasta el 5 del mes siguiente, recordando que el traspaso ya va incluido */
+/* El día 1 de cada mes (Trade Republic paga ese día los intereses del mes anterior), la app pregunta cuánto tienes de verdad
+   en ahorro e inversión. Si ese día no contestas, lo sigue preguntando hasta el 5. Como el traspaso mensual también llega el día 1,
+   pregunta si ya ha llegado: si no, el saldo se guarda como de antes del traspaso y los 100 € se suman después */
 function lecturaPendiente(hoy){
-  const d = Number(hoy.slice(8)), ultimo = d === diasMes(ymOf(hoy)), ym = ultimo ? ymOf(hoy) : d <= 5 ? addMonths(ymOf(hoy), -1) : null;
-  if (!ym || S.cfg.lecturaVista === ym) return null;
-  const desde = `${ym}-${pad(diasMes(ym))}`, cs = ordenCuentas().filter(c => esAhorro(c) && !lecturasCta(c).some(x => x.fecha >= desde));
-  return cs.length ? {ym, cs, tarde:!ultimo} : null;
+  const d = Number(hoy.slice(8)); if (d > 5) return null;
+  const ym = addMonths(ymOf(hoy), -1), desde = `${ymOf(hoy)}-01`; if (S.cfg.lecturaVista === ym) return null;
+  const cs = ordenCuentas().filter(c => esAhorro(c) && !lecturasCta(c).some(x => x.fecha >= desde));
+  return cs.length ? {ym, cs, desde} : null;
 }
+/* Traspasos que entran en la cuenta desde el día 1 hasta hoy (el del mes), por si aún no han llegado al banco */
+const entranMes = (c, desde, hoy) => S.movs.filter(m => m.tipo === 'traspaso' && m.hacia === c.id && m.fecha >= desde && m.fecha <= hoy);
 function vLecturaMes(hoy){
   const x = lecturaPendiente(hoy); if (!x) return '';
-  return `<section class="card nudge"><div style="display:grid;gap:6px"><h2 class="big">¿Cuánto tienes en ${x.cs.length === 1 ? esc(x.cs[0].nombre) : 'tus inversiones'}?</h2><p class="muted">Cierre de ${mesNombre(x.ym)}. Mira cada app y pon lo que tienes hoy: así la app separa lo que aportaste de lo que ganaste o perdiste.${x.tarde ? ' Si el traspaso de este mes ya ha llegado, ponlo con él incluido.' : ''}</p></div>
-    <div class="form">${x.cs.map(c => `<div class="fld"><label for="lm-${esc(c.id)}">${esc(c.nombre)}</label><div class="amount sm"><input id="lm-${esc(c.id)}" data-lm="${esc(c.id)}" inputmode="decimal" value="${fmtIn(saldo(c))}"><span>€</span></div></div>`).join('')}</div>
+  const fila = c => { const tr = entranMes(c, x.desde, hoy), pend = r2(tr.reduce((a,m) => a + m.importe, 0)), base = r2(saldo(c) - pend);
+    return `<div class="fld"><label for="lm-${esc(c.id)}">${esc(c.nombre)}</label><div class="amount sm"><input id="lm-${esc(c.id)}" data-lm="${esc(c.id)}" inputmode="decimal" value="${fmtIn(base)}"><span>€</span></div>
+      ${pend > 0 ? `<label class="check sm"><input type="checkbox" data-lmchk="${esc(c.id)}" data-pend="${pend}"><span>Ya me han llegado los ${eur(pend)} del traspaso ${tr.every(m => m.fecha === hoy) ? 'de hoy' : `del ${fechaDM(tr[0].fecha)}`}</span></label>` : ''}</div>`; };
+  return `<section class="card nudge"><div style="display:grid;gap:6px"><h2 class="big">¿Cuánto tienes en ${x.cs.length === 1 ? esc(x.cs[0].nombre) : 'tus inversiones'}?</h2><p class="muted">Cierre de ${mesNombre(x.ym)}. Mira cada app y pon lo que tienes ahora, con los intereses del mes: así la app separa lo que aportaste de lo que ganaste o perdiste.</p></div>
+    <div class="form">${x.cs.map(fila).join('')}</div>
     <div class="recbtns"><button class="btn primary" data-act="lectura-si">Guardar</button><button class="btn ghost" data-act="lectura-no">Ahora no</button></div></section>`;
 }
 async function cerrarLectura(guardarla){
   const hoy = hoyISO(), x = lecturaPendiente(hoy); if (!x) return;
   if (!guardarla) return guardar(() => store.setCfg({...S.cfg, lecturaVista:x.ym}), 'Vale, te lo pregunto el mes que viene');
-  const now = new Date().toISOString(), vals = x.cs.map(c => [c, parseImporte($(`[data-lm="${CSS.escape(c.id)}"]`)?.value || '')]);
-  if (vals.some(([, v]) => !isFinite(v))) return toast('Revisa los importes: alguno no es un número.');
-  await guardar(async () => { for (const [c, v] of vals) await store.set('cuentas', c.id, nuevaLectura(strip(c), c, v, hoy, now)); },
-    `Guardado. ${vals.map(([c, v]) => { const g = r2(v - saldo(c)); return `${c.nombre}: ${g >= 0 ? '+' : ''}${fmtIn(g)} €`; }).join(' · ')}`);
+  const now = new Date().toISOString();
+  const vals = x.cs.map(c => { const v = parseImporte($(`[data-lm="${CSS.escape(c.id)}"]`)?.value || ''), tr = entranMes(c, x.desde, hoy), chk = $(`[data-lmchk="${CSS.escape(c.id)}"]`);
+    const llegado = !tr.length || !!chk?.checked, pend = llegado ? 0 : r2(tr.reduce((a,m) => a + m.importe, 0));
+    /* Si el traspaso aún no ha llegado, el saldo es de antes del traspaso: se guarda en su día y antes de él */
+    return {c, v, fecha: llegado ? hoy : tr[0].fecha, ts: llegado ? now : '', esperado: r2(saldo(c) - pend)}; });
+  if (vals.some(o => !isFinite(o.v))) return toast('Revisa los importes: alguno no es un número.');
+  await guardar(async () => { for (const o of vals) await store.set('cuentas', o.c.id, nuevaLectura(strip(o.c), o.c, o.v, o.fecha, o.ts)); },
+    `Guardado. ${vals.map(o => { const g = r2(o.v - o.esperado); return `${o.c.nombre}: ${g >= 0 ? '+' : ''}${fmtIn(g)} €`; }).join(' · ')}`);
 }
 /* Debajo del verde, en blanco: los días de la semana o del mes, con el de hoy marcado, y lo que llevas */
 function vPeriodo(hoy){
@@ -1499,7 +1509,10 @@ function saldoEn(c, f){
 }
 /* Entre dos lecturas: lo que metiste o sacaste con movimientos y lo que ganó o perdió la cuenta por su cuenta (intereses, bolsa) */
 function tramo(c, a, b){
-  const aportado = saldoCuenta({...c, saldoBase:0, fechaBase:a.fecha, baseTs:a.ts}, S.movs, S.cfg.sobre, b.fecha);
+  /* Lo que entró o salió entre las dos lecturas; los movimientos del mismo día de la segunda que se apuntaron después de ella no cuentan */
+  const ef = m => m.tipo === 'gasto' && m.cuenta === c.id ? -m.importe : m.tipo === 'ingreso' && m.cuenta === c.id ? m.importe : m.tipo === 'traspaso' ? (m.hacia === c.id ? m.importe : 0) - (m.desde === c.id ? m.importe : 0) : 0;
+  const despues = S.movs.filter(m => m.fecha === b.fecha && (m.creado || '') > (b.ts || '') && (m.fecha > a.fecha || (m.creado || '') > (a.ts || ''))).reduce((t, m) => t + ef(m), 0);
+  const aportado = r2(saldoCuenta({...c, saldoBase:0, fechaBase:a.fecha, baseTs:a.ts}, S.movs, S.cfg.sobre, b.fecha) - despues);
   return {desde:a.fecha, hasta:b.fecha, aportado:r2(aportado), gana:r2(b.saldo - a.saldo - aportado), saldo:b.saldo};
 }
 function rendimiento(c){
@@ -2999,6 +3012,9 @@ const ACT = {
 document.addEventListener('click', e => { const b = e.target.closest('[data-act]'); if (!b || b.disabled) return; const f = ACT[b.dataset.act]; if (f){ e.preventDefault(); f(b, e); } });
 document.addEventListener('input', e => { if (e.target.id === 'qIn') S.quick = e.target.value; else if (e.target.id === 'mSearch'){ S.q = e.target.value; schedule(); } });
 document.addEventListener('change', e => {
+  /* Fin de mes: al marcar o desmarcar «ya me han llegado», el importe propuesto suma o resta el traspaso (si no lo has cambiado tú) */
+  const lm = e.target.dataset?.lmchk; if (lm){ const inp = $(`[data-lm="${CSS.escape(lm)}"]`), pend = Number(e.target.dataset.pend) || 0, c = S.cuentas.find(x => x.id === lm);
+    if (inp && c){ const antes = r2(saldo(c) - (e.target.checked ? pend : 0)), ahora = r2(saldo(c) - (e.target.checked ? 0 : pend)); if (Math.abs(parseImporte(inp.value) - antes) < 0.005) inp.value = fmtIn(ahora); } return; }
   const ir = e.target.dataset?.irpf; if (ir){ const sel = S.irpfSel ||= new Set(); e.target.checked ? sel.add(ir) : sel.delete(ir);
     const {ts} = irpfPendiente(), v = r2(ts.filter(t => sel.has(t.id)).reduce((a,t) => a + devolverIrpf(t), 0)), b = $('#irpfGo');
     if (b){ b.disabled = !(v > 0); b.textContent = `Pasar ${eur(v)} a ${ctaNombre(S.cfg.cuentaPrincipal)}`; } return; }
