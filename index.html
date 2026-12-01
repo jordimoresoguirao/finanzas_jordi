@@ -316,6 +316,7 @@ details[open].card>summary .chev{transform:rotate(90deg)}
 .chart text{font-family:var(--f-body);font-variant-numeric:tabular-nums}
 .chart .lbl{fill:var(--ink-2);font-size:9.5px;font-weight:700}
 .chart .mlbl{fill:var(--ink-3);font-size:10px;font-weight:600}
+.chart .bg{cursor:pointer;outline:none}.chart .hit{fill:transparent}.chart .sel .hit{fill:var(--surface-2)}.chart .sel .mlbl{fill:var(--ink);font-weight:800}
 .chart .mlbl.cur{fill:var(--ink);font-weight:800}
 .legend{display:flex;gap:16px;font-size:11.5px;color:var(--ink-2)}
 .legend i{display:inline-block;width:12px;height:12px;border-radius:3px;margin-right:6px;vertical-align:-1px}
@@ -410,6 +411,7 @@ a.btn{text-decoration:none;color:inherit}
 .calc dl{display:grid;gap:6px}
 .calc dl div{display:flex;justify-content:space-between;gap:10px}
 .calc dt{color:var(--ink-2)}
+.calc dt small{display:block;font-size:11.5px;color:var(--ink-3);margin-top:1px}
 .calc dd{font-variant-numeric:tabular-nums;font-weight:600}
 .calc .tot{border-top:1px solid var(--line);padding-top:6px;font-weight:800}
 .calc .tot dt{color:var(--ink)}
@@ -1520,19 +1522,55 @@ function proyeccion(conIpc){
   for (let k = 5; k >= 1; k--){ const ym = addMonths(cur, -k); if (!first || ym < first) continue; const r = realMes(ym); hist.push({ym, neto:r.neto, ing:r.ing, gas:r.gas, huchas:r.huchas, ahorro:r.ahorro}); }
   return {rows, hist, im};
 }
-function chartSVG(bars){
+function chartSVG(bars, sel){
   const W = 340, H = 196, pT = 20, pB = 24, pX = 4, n = bars.length, slot = (W - pX*2)/n, bw = Math.min(22, slot*.62);
   const max = Math.max(1, ...bars.map(b => b.v)), min = Math.min(0, ...bars.map(b => b.v)), span = max - min || 1, plotH = H - pT - pB - 14;
   const y = v => pT + (max - v)/span*plotH, y0 = y(0);
   let s = `<svg viewBox="0 0 ${W} ${H}" class="chart" role="img" aria-label="Ahorro neto por mes, real y previsto"><line x1="${pX}" x2="${W-pX}" y1="${y0.toFixed(1)}" y2="${y0.toFixed(1)}" class="axis"/>`;
   bars.forEach((b, i) => {
     const cx = pX + slot*i + slot/2, yv = y(b.v), top = Math.min(yv, y0), h = Math.max(Math.abs(yv - y0), 1.5);
-    s += `<rect x="${(cx-bw/2).toFixed(1)}" y="${top.toFixed(1)}" width="${bw.toFixed(1)}" height="${h.toFixed(1)}" rx="4" class="${b.real ? 'b-real' : 'b-proj'}${b.v < 0 ? ' neg' : ''}"><title>${cap(mesAnyo(b.ym))}: ${eur(b.v, {dec:0})}</title></rect>`;
+    s += `<g class="bg${b.ym === sel ? ' sel' : ''}" data-act="ana-mes" data-ym="${b.ym}" role="button" tabindex="0" aria-pressed="${b.ym === sel}" aria-label="${cap(mesAnyo(b.ym))}: ${eur(b.v, {dec:0})}. Ver el detalle"><rect class="hit" x="${(cx - slot/2 + 1).toFixed(1)}" y="2" width="${(slot - 2).toFixed(1)}" height="${H - 4}" rx="8"/>`;
+    s += `<rect x="${(cx-bw/2).toFixed(1)}" y="${top.toFixed(1)}" width="${bw.toFixed(1)}" height="${h.toFixed(1)}" rx="4" class="${b.real ? 'b-real' : 'b-proj'}${b.v < 0 ? ' neg' : ''}"></rect>`;
     s += `<text x="${cx.toFixed(1)}" y="${(b.v >= 0 ? top - 5 : top + h + 11).toFixed(1)}" class="lbl" text-anchor="middle">${kfmt(b.v)}</text>`;
-    s += `<text x="${cx.toFixed(1)}" y="${H-6}" class="mlbl${b.cur ? ' cur' : ''}" text-anchor="middle">${MESES_C[Number(b.ym.slice(5))-1]}</text>`;
+    s += `<text x="${cx.toFixed(1)}" y="${H-6}" class="mlbl${b.cur ? ' cur' : ''}" text-anchor="middle">${MESES_C[Number(b.ym.slice(5))-1]}</text></g>`;
   });
   const iP = bars.findIndex(b => !b.real); if (iP > 0){ const x = (pX + slot*iP).toFixed(1); s += `<line x1="${x}" x2="${x}" y1="${pT-12}" y2="${H-pB}" class="divider"/>`; }
   return s + '</svg>';
+}
+/* A qué cuentas de ahorro e inversión va el dinero de un mes: lo ya pasado y, en el mes en curso o los siguientes, los fijos que faltan */
+function destAhorro(ym){
+  const cm = ctasMap(), hoy = hoyISO(), cur = ymOf(hoy), d = {};
+  const add = (id, v) => { const n = ctaNombre(id); d[n] = r2((d[n] || 0) + v); };
+  if (ym <= cur) for (const m of S.movs){ if (m.tipo !== 'traspaso' || mesDe(m) !== ym) continue; if (esAhorro(cm[m.hacia]) && !esAhorro(cm[m.desde])) add(m.hacia, m.importe); else if (esAhorro(cm[m.desde]) && !esAhorro(cm[m.hacia])) add(m.desde, -m.importe); }
+  if (ym >= cur) for (const rc of S.recs){
+    if (rc.tipo !== 'traspaso' || !recActiva(rc, ym) || (rc.omitidos||[]).includes(ym) || !esAhorro(cm[rc.hacia]) || esAhorro(cm[rc.desde])) continue;
+    if (ym === cur && (fechaPago(ym, rc.dia) <= hoy || S.movs.some(m => m.id === `r-${rc.id}-${ym}`))) continue;
+    add(rc.hacia, rc.importe);
+  }
+  return Object.entries(d).filter(([, v]) => Math.abs(v) >= 0.01).map(([n, v]) => ({n, v})).sort((a, b) => Math.abs(b.v) - Math.abs(a.v));
+}
+/* El detalle de una barra: mes cerrado (lo que pasó), en curso (lo que llevas y lo que falta) o previsto */
+function detalleMes(ym, rows){
+  const cur = rows[0].ym, fila = (k, v, cls = '') => `<div class="${cls}"><dt>${k}</dt><dd>${eur(v)}</dd></div>`;
+  let titulo, dl, total, verbo;
+  if (ym < cur){
+    const R = realMes(ym); titulo = 'mes cerrado'; verbo = 'fueron'; total = ['Te sobró', R.neto];
+    dl = fila('Entró', R.ing) + fila('Gastaste', -R.gas) + (R.huchas ? fila(R.huchas > 0 ? 'Apartaste en huchas' : 'Sacaste de huchas', -R.huchas) : '');
+  } else if (ym === cur){
+    const M = sobraMes(hoyISO()); titulo = 'en curso'; verbo = 'van'; total = ['Te sobrará', M.sobra];
+    const falta = [M.pendFijos && `fijos ${eur(M.pendFijos, {dec:0})}`, M.sobre && `sobre ${eur(M.sobre, {dec:0})}`, M.pendHuchas && `huchas ${eur(M.pendHuchas, {dec:0})}`, M.plan && `planificados ${eur(M.plan, {dec:0})}`].filter(Boolean);
+    dl = fila('Entró', M.ing) + (M.pendIng ? fila('Falta por cobrar', M.pendIng) : '') + fila('Gastado', -M.gas) + (M.huchas ? fila('Apartado en huchas', -M.huchas) : '')
+       + (M.pend ? `<div><dt>Falta por pagar<small>${falta.join(' · ')}</small></dt><dd>${eur(-M.pend)}</dd></div>` : '');
+  } else {
+    const r = rows.find(x => x.ym === ym), n = recargasEnMes(ym, Number(S.cfg.sobre.dia) || 0); titulo = 'previsto'; verbo = 'irán'; total = ['Te sobrará', r.neto];
+    dl = fila('Ingresos', r.ing) + (r.plIng ? fila('Ingresos planificados', r.plIng) : '') + fila('Fijos, préstamo y huchas', -(r.gas - r.sobre))
+       + (r.sobre ? `<div><dt>Sobre<small>${n} ${diaPl(S.cfg.sobre.dia)}</small></dt><dd>${eur(-r.sobre)}</dd></div>` : '') + (r.plGas ? fila('Gastos planificados', -r.plGas) : '');
+  }
+  const dest = destAhorro(ym), pos = dest.filter(x => x.v > 0), tot = r2(pos.reduce((a, x) => a + x.v, 0)), sac = dest.filter(x => x.v < 0);
+  const lista = xs => xs.map((x, i) => `${i && i === xs.length - 1 ? ' y ' : i ? ', ' : ''}${eur(Math.abs(x.v))} ${x.v > 0 ? 'a' : 'de'} ${esc(x.n)}`).join('');
+  const nota = (pos.length ? `<p>De eso, ${pos.length === 1 ? `${eur(tot)} ${verbo} a ${esc(pos[0].n)}` : `${eur(tot)} ${verbo} a ahorro: ${lista(pos)}`}.</p>` : '')
+             + (sac.length ? `<p>Sacaste ${lista(sac)}.</p>` : '');
+  return `<div class="calc"><h3 class="section-t">${cap(mesNombre(ym))} · ${titulo}</h3><dl>${dl}${fila(total[0], total[1], 'tot')}</dl>${nota}</div>`;
 }
 function vFuturo(){
   const {rows, hist} = proyeccion(false), cur = rows[0].ym, conIpc = proyeccion(true).rows, menosIpc = r2(rows[rows.length - 1].acum - conIpc[conIpc.length - 1].acum);
@@ -1540,16 +1578,12 @@ function vFuturo(){
   const sumHist = r2(hist.reduce((a,h) => a + h.neto, 0)), next6 = r2(rows.slice(1, 7).reduce((a,r) => a + r.neto, 0));
   const cell = (v, opt = {}) => v ? `<td class="${opt.cur ? 'cur' : ''} ${opt.neg && v < 0 ? 'neg' : ''}">${eur(v, {dec:0})}</td>` : `<td class="dim ${opt.cur ? 'cur' : ''}">—</td>`;
   const media = hist.length >= 2 ? (() => { const n = hist.length, i = hist.reduce((a,h) => a + h.ing, 0)/n, g = hist.reduce((a,h) => a + h.gas + h.huchas, 0)/n; return `<p class="muted">Tu media de los últimos ${n} meses cerrados: ingresos ${eur(i, {dec:0})}, gastos y huchas ${eur(g, {dec:0})}, ahorro ${eur(i - g, {dec:0})} al mes.</p>`; })() : '';
-  /* El último mes cerrado, explicado: de dónde sale su barra */
-  const u = hist[hist.length - 1], ultimo = u ? `<div class="calc"><h3 class="section-t">${cap(mesNombre(u.ym))}, mes cerrado</h3><dl>
-      <div><dt>Entró</dt><dd>${eur(u.ing)}</dd></div><div><dt>Gastaste</dt><dd>${eur(-u.gas)}</dd></div>${u.huchas ? `<div><dt>Apartaste en huchas</dt><dd>${eur(-u.huchas)}</dd></div>` : ''}
-      <div class="tot"><dt>Te sobró</dt><dd>${eur(u.neto)}</dd></div></dl>${u.ahorro > 0 ? `<p>De eso, ${eur(u.ahorro)} los pasaste a ${esc(sobraMes(hoyISO()).ahorroA)}.</p>` : ''}</div>` : '';
   const plans = [...S.plans].sort((a,b) => a.mes < b.mes ? -1 : 1), im = ipcMes();
   return `<section class="card"><div style="display:grid;gap:4px"><h2>Lo que te sobra cada mes</h2><p class="muted">Lo que entra, menos lo que gastas y lo que apartas en huchas. Lo que pasas a ahorro e inversión cuenta como ahorro.</p></div>
     <div class="legend"><span><i class="lg-real"></i>Mes cerrado</span><span><i class="lg-proj"></i>Previsto</span></div>
-    ${chartSVG(bars)}
+    ${chartSVG(bars, S.anaMes)}
     <div class="split"><p>${hist.length ? (hist.length === 1 ? `Sobró en ${mesNombre(hist[0].ym)}` : `Sobró ${MESES_C[Number(hist[0].ym.slice(5))-1]}–${MESES_C[Number(hist[hist.length-1].ym.slice(5))-1]}`) : `Previsto en ${mesNombre(cur)}`}<b class="${(hist.length ? sumHist : rows[0].neto) < 0 ? 'neg' : ''}">${eur(hist.length ? sumHist : rows[0].neto, {dec:0})}</b></p><p>Próximos 6 meses<b class="${next6 < 0 ? 'neg' : ''}">${eur(next6, {dec:0})}</b></p></div>
-    ${ultimo}
+    ${S.anaMes && bars.some(x => x.ym === S.anaMes) ? detalleMes(S.anaMes, rows) : '<p class="muted">Toca una barra para ver de dónde sale.</p>'}
     ${!S.recs.length ? `<p class="banner">Aún no tienes fijos. Añade la nómina y los gastos fijos para que la proyección tenga sentido.</p>` : ''}</section>
    <section class="card"><h2>Mes a mes</h2>
     <p class="muted">Con los precios de hoy.${menosIpc >= 1 ? ` Si los precios suben como el IPC (${fmtIn(ipcAnual())} % al año), el sobre y tus gastos fijos costarán algo más: en 12 meses ahorrarías unos ${eur(menosIpc, {dec:0})} menos.` : ''}</p>
@@ -2666,6 +2700,7 @@ const ACT = {
   ajustes: () => ir('ajustes', true),
   back: () => { S.tab = S.hist.pop() || 'inicio'; S.buscar = false; window.scrollTo(0,0); render(); },
   hero: b => { S.hero = b.dataset.v; render(); },
+  'ana-mes': b => { S.anaMes = S.anaMes === b.dataset.ym ? null : b.dataset.ym; render(); },
   ana: b => { S.ana = b.dataset.v; render(); },
   setmes: b => { S.mes = b.dataset.v === ymOf(hoyISO()) ? null : b.dataset.v; render(); },
   buscar: () => { S.buscar = !S.buscar; if (!S.buscar) S.q = ''; render(); if (S.buscar) setTimeout(() => $('#mSearch')?.focus(), 30); },
