@@ -1037,7 +1037,7 @@ function porPagar(ym, hoy){
    lo que va a ahorro e inversión se cuenta aparte y el STBY va por su lado (su pantalla y su hucha).
    Es también el ahorro neto del mes en curso en Análisis → Futuro. */
 function realMes(ym){
-  const cm = ctasMap(), sb = S.cfg.sobre, R = {ing:0, gas:0, huchas:0, ahorro:0};
+  const cm = ctasMap(), sb = S.cfg.sobre, R = {ing:0, gas:0, huchas:0, ahorro:0, hIn:0, hOut:0, hStby:0};
   const esStby = m => !!m.stby || m.cat === 'stby' || m.cat === 'stby-g';
   const hucha = id => cm[id]?.tipo === 'hucha' && id !== sb.origen, ahorro = id => esAhorro(cm[id]);
   /* Del STBY solo cuenta recuperar de la hucha el IRPF que te quitaron en la nómina: compensa esa nómina más baja */
@@ -1046,7 +1046,7 @@ function realMes(ym){
     if (m.tipo === 'ingreso') R.ing += m.importe;
     else if (m.tipo === 'gasto'){ if (!hucha(m.cuenta)) R.gas += m.importe; }   /* lo que pagas desde una hucha ya contó al apartarlo */
     else if (m.tipo === 'traspaso'){
-      if (hucha(m.hacia) && !hucha(m.desde)) R.huchas += m.importe; else if (hucha(m.desde) && !hucha(m.hacia)) R.huchas -= m.importe;
+      if (hucha(m.hacia) && !hucha(m.desde)){ R.huchas += m.importe; R.hIn += m.importe; } else if (hucha(m.desde) && !hucha(m.hacia)){ R.huchas -= m.importe; R.hOut += m.importe; if (String(m.id).startsWith('stby-i-')) R.hStby += m.importe; }
       if (ahorro(m.hacia) && !ahorro(m.desde)) R.ahorro += m.importe; else if (ahorro(m.desde) && !ahorro(m.hacia)) R.ahorro -= m.importe;
     }
   }
@@ -1552,14 +1552,16 @@ function destAhorro(ym){
 /* El detalle de una barra: mes cerrado (lo que pasó), en curso (lo que llevas y lo que falta) o previsto */
 function detalleMes(ym, rows){
   const cur = rows[0].ym, fila = (k, v, cls = '') => `<div class="${cls}"><dt>${k}</dt><dd>${eur(v)}</dd></div>`;
+  const huchas = (R, pasado) => (R.hIn ? fila(pasado ? 'Apartaste en huchas' : 'Apartado en huchas', -R.hIn) : '')
+    + (R.hOut ? `<div><dt>${pasado ? 'Sacaste de huchas' : 'Sacado de huchas'}${R.hStby ? `<small>${R.hStby === R.hOut ? 'IRPF del STBY de la nómina' : `${eur(R.hStby)} del IRPF del STBY`}</small>` : ''}</dt><dd>${eur(R.hOut, {signo:true})}</dd></div>` : '');
   let titulo, dl, total, verbo;
   if (ym < cur){
     const R = realMes(ym); titulo = 'mes cerrado'; verbo = 'fueron'; total = ['Te sobró', R.neto];
-    dl = fila('Entró', R.ing) + fila('Gastaste', -R.gas) + (R.huchas ? fila(R.huchas > 0 ? 'Apartaste en huchas' : 'Sacaste de huchas', -R.huchas) : '');
+    dl = fila('Entró', R.ing) + fila('Gastaste', -R.gas) + huchas(R, true);
   } else if (ym === cur){
     const M = sobraMes(hoyISO()); titulo = 'en curso'; verbo = 'van'; total = ['Te sobrará', M.sobra];
     const falta = [M.pendFijos && `fijos ${eur(M.pendFijos, {dec:0})}`, M.sobre && `sobre ${eur(M.sobre, {dec:0})}`, M.pendHuchas && `huchas ${eur(M.pendHuchas, {dec:0})}`, M.plan && `planificados ${eur(M.plan, {dec:0})}`].filter(Boolean);
-    dl = fila('Entró', M.ing) + (M.pendIng ? fila('Falta por cobrar', M.pendIng) : '') + fila('Gastado', -M.gas) + (M.huchas ? fila('Apartado en huchas', -M.huchas) : '')
+    dl = fila('Entró', M.ing) + (M.pendIng ? fila('Falta por cobrar', M.pendIng) : '') + fila('Gastado', -M.gas) + huchas(realMes(ym), false)
        + (M.pend ? `<div><dt>Falta por pagar<small>${falta.join(' · ')}</small></dt><dd>${eur(-M.pend)}</dd></div>` : '');
   } else {
     const r = rows.find(x => x.ym === ym), n = recargasEnMes(ym, Number(S.cfg.sobre.dia) || 0); titulo = 'previsto'; verbo = 'irán'; total = ['Te sobrará', r.neto];
