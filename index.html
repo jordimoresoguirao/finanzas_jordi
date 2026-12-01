@@ -1034,21 +1034,29 @@ function porPagar(ym, hoy){
 /* Lo que te sobrará este mes cuando pagues todo lo que falta. Las huchas de gastos cuentan como gasto (ese dinero lo vas a gastar),
    lo que va a ahorro e inversión se cuenta aparte y el STBY va por su lado (su pantalla y su hucha).
    Es también el ahorro neto del mes en curso en Análisis → Futuro. */
-function sobraMes(hoy){
-  const ym = ymOf(hoy), cm = ctasMap(), sb = S.cfg.sobre, dc = deudasCtx(), fin = `${ym}-${pad(diasMes(ym))}`;
-  const M = {ing:0, gas:0, huchas:0, ahorro:0, pendIng:0, pendFijos:0, pendHuchas:0, pendAhorro:0, sobre:0, plan:0};
+function realMes(ym){
+  const cm = ctasMap(), sb = S.cfg.sobre, R = {ing:0, gas:0, huchas:0, ahorro:0};
   const esStby = m => !!m.stby || m.cat === 'stby' || m.cat === 'stby-g';
   const hucha = id => cm[id]?.tipo === 'hucha' && id !== sb.origen, ahorro = id => esAhorro(cm[id]);
   /* Del STBY solo cuenta recuperar de la hucha el IRPF que te quitaron en la nómina: compensa esa nómina más baja */
   for (const m of S.movs){
     if (mesDe(m) !== ym || (esStby(m) && !String(m.id).startsWith('stby-i-'))) continue;
-    if (m.tipo === 'ingreso') M.ing += m.importe;
-    else if (m.tipo === 'gasto'){ if (!hucha(m.cuenta)) M.gas += m.importe; }   /* lo que pagas desde una hucha ya contó al apartarlo */
+    if (m.tipo === 'ingreso') R.ing += m.importe;
+    else if (m.tipo === 'gasto'){ if (!hucha(m.cuenta)) R.gas += m.importe; }   /* lo que pagas desde una hucha ya contó al apartarlo */
     else if (m.tipo === 'traspaso'){
-      if (hucha(m.hacia) && !hucha(m.desde)) M.huchas += m.importe; else if (hucha(m.desde) && !hucha(m.hacia)) M.huchas -= m.importe;
-      if (ahorro(m.hacia) && !ahorro(m.desde)) M.ahorro += m.importe; else if (ahorro(m.desde) && !ahorro(m.hacia)) M.ahorro -= m.importe;
+      if (hucha(m.hacia) && !hucha(m.desde)) R.huchas += m.importe; else if (hucha(m.desde) && !hucha(m.hacia)) R.huchas -= m.importe;
+      if (ahorro(m.hacia) && !ahorro(m.desde)) R.ahorro += m.importe; else if (ahorro(m.desde) && !ahorro(m.hacia)) R.ahorro -= m.importe;
     }
   }
+  for (const k of Object.keys(R)) R[k] = r2(R[k]);
+  R.neto = r2(R.ing - R.gas - R.huchas);
+  return R;
+}
+function sobraMes(hoy){
+  const ym = ymOf(hoy), cm = ctasMap(), sb = S.cfg.sobre, dc = deudasCtx(), fin = `${ym}-${pad(diasMes(ym))}`;
+  const M = {ing:0, gas:0, huchas:0, ahorro:0, pendIng:0, pendFijos:0, pendHuchas:0, pendAhorro:0, sobre:0, plan:0};
+  const hucha = id => cm[id]?.tipo === 'hucha' && id !== sb.origen, ahorro = id => esAhorro(cm[id]);
+  { const R = realMes(ym); M.ing = R.ing; M.gas = R.gas; M.huchas = R.huchas; M.ahorro = R.ahorro; }
   /* Lo que aún falta este mes: fijos que no se han anotado, la nómina variable si cuenta para este mes, el sobre y lo planificado */
   for (const rc of S.recs){
     if (rc.activo === false || !recActiva(rc, ym) || (rc.omitidos||[]).includes(ym)) continue;
@@ -1505,11 +1513,11 @@ function proyeccion(conIpc){
   const hoy = hoyISO(), cur = ymOf(hoy), im = ipcMes(), rows = []; let acum = 0;
   for (let k = 0; k < 12; k++){
     const ym = addMonths(cur, k), h = habitualMes(ym, ctx(), conIpc ? Math.pow(1+im, k) : 1); let neto = h.neto, row = {ym, ...h};
-    if (k === 0){ const r = resumenMes(cur, S.movs, ctasMap()); neto = sobraMes(hoy).sobra; row.realI = r.ing; row.realG = r.gas; row.actual = true; }
+    if (k === 0){ const r = realMes(cur); neto = sobraMes(hoy).sobra; row.real = r.neto; row.actual = true; }
     acum = r2(acum + neto); rows.push({...row, neto, acum});
   }
   const first = primerMes(), hist = [];
-  for (let k = 5; k >= 1; k--){ const ym = addMonths(cur, -k); if (!first || ym < first) continue; const r = resumenMes(ym, S.movs, ctasMap()); hist.push({ym, neto:r.neto, ing:r.ing, gas:r.gas}); }
+  for (let k = 5; k >= 1; k--){ const ym = addMonths(cur, -k); if (!first || ym < first) continue; const r = realMes(ym); hist.push({ym, neto:r.neto, ing:r.ing, gas:r.gas, huchas:r.huchas, ahorro:r.ahorro}); }
   return {rows, hist, im};
 }
 function chartSVG(bars){
@@ -1531,12 +1539,17 @@ function vFuturo(){
   const bars = [...hist.map(h => ({ym:h.ym, v:h.neto, real:true})), ...rows.slice(0, 7).map((r,i) => ({ym:r.ym, v:r.neto, real:false, cur:i === 0}))];
   const sumHist = r2(hist.reduce((a,h) => a + h.neto, 0)), next6 = r2(rows.slice(1, 7).reduce((a,r) => a + r.neto, 0));
   const cell = (v, opt = {}) => v ? `<td class="${opt.cur ? 'cur' : ''} ${opt.neg && v < 0 ? 'neg' : ''}">${eur(v, {dec:0})}</td>` : `<td class="dim ${opt.cur ? 'cur' : ''}">—</td>`;
-  const media = hist.length >= 2 ? (() => { const n = hist.length, i = hist.reduce((a,h) => a + h.ing, 0)/n, g = hist.reduce((a,h) => a + h.gas, 0)/n; return `<p class="muted">Tu media real de los últimos ${n} meses cerrados: ingresos ${eur(i, {dec:0})}, gastos ${eur(g, {dec:0})}, ahorro ${eur(i - g, {dec:0})} al mes.</p>`; })() : '';
+  const media = hist.length >= 2 ? (() => { const n = hist.length, i = hist.reduce((a,h) => a + h.ing, 0)/n, g = hist.reduce((a,h) => a + h.gas + h.huchas, 0)/n; return `<p class="muted">Tu media de los últimos ${n} meses cerrados: ingresos ${eur(i, {dec:0})}, gastos y huchas ${eur(g, {dec:0})}, ahorro ${eur(i - g, {dec:0})} al mes.</p>`; })() : '';
+  /* El último mes cerrado, explicado: de dónde sale su barra */
+  const u = hist[hist.length - 1], ultimo = u ? `<div class="calc"><h3 class="section-t">${cap(mesNombre(u.ym))}, mes cerrado</h3><dl>
+      <div><dt>Entró</dt><dd>${eur(u.ing)}</dd></div><div><dt>Gastaste</dt><dd>${eur(-u.gas)}</dd></div>${u.huchas ? `<div><dt>Apartaste en huchas</dt><dd>${eur(-u.huchas)}</dd></div>` : ''}
+      <div class="tot"><dt>Te sobró</dt><dd>${eur(u.neto)}</dd></div></dl>${u.ahorro > 0 ? `<p>De eso, ${eur(u.ahorro)} los pasaste a ${esc(sobraMes(hoyISO()).ahorroA)}.</p>` : ''}</div>` : '';
   const plans = [...S.plans].sort((a,b) => a.mes < b.mes ? -1 : 1), im = ipcMes();
-  return `<section class="card"><div style="display:grid;gap:4px"><h2>Ahorro neto mes a mes</h2><p class="muted">Real hasta el mes pasado; previsto desde ${mesNombre(cur)}.</p></div>
-    <div class="legend"><span><i class="lg-real"></i>Real</span><span><i class="lg-proj"></i>Previsto</span></div>
+  return `<section class="card"><div style="display:grid;gap:4px"><h2>Lo que te sobra cada mes</h2><p class="muted">Lo que entra, menos lo que gastas y lo que apartas en huchas. Lo que pasas a ahorro e inversión cuenta como ahorro.</p></div>
+    <div class="legend"><span><i class="lg-real"></i>Mes cerrado</span><span><i class="lg-proj"></i>Previsto</span></div>
     ${chartSVG(bars)}
-    <div class="split"><p>${hist.length ? `Ahorrado ${MESES_C[Number(hist[0].ym.slice(5))-1]}–${MESES_C[Number(hist[hist.length-1].ym.slice(5))-1]}` : `Previsto en ${mesNombre(cur)}`}<b class="${(hist.length ? sumHist : rows[0].neto) < 0 ? 'neg' : ''}">${eur(hist.length ? sumHist : rows[0].neto, {dec:0})}</b></p><p>Próximos 6 meses<b class="${next6 < 0 ? 'neg' : ''}">${eur(next6, {dec:0})}</b></p></div>
+    <div class="split"><p>${hist.length ? (hist.length === 1 ? `Sobró en ${mesNombre(hist[0].ym)}` : `Sobró ${MESES_C[Number(hist[0].ym.slice(5))-1]}–${MESES_C[Number(hist[hist.length-1].ym.slice(5))-1]}`) : `Previsto en ${mesNombre(cur)}`}<b class="${(hist.length ? sumHist : rows[0].neto) < 0 ? 'neg' : ''}">${eur(hist.length ? sumHist : rows[0].neto, {dec:0})}</b></p><p>Próximos 6 meses<b class="${next6 < 0 ? 'neg' : ''}">${eur(next6, {dec:0})}</b></p></div>
+    ${ultimo}
     ${!S.recs.length ? `<p class="banner">Aún no tienes fijos. Añade la nómina y los gastos fijos para que la proyección tenga sentido.</p>` : ''}</section>
    <section class="card"><h2>Mes a mes</h2>
     <p class="muted">Con los precios de hoy.${menosIpc >= 1 ? ` Si los precios suben como el IPC (${fmtIn(ipcAnual())} % al año), el sobre y tus gastos fijos costarán algo más: en 12 meses ahorrarías unos ${eur(menosIpc, {dec:0})} menos.` : ''}</p>
@@ -1546,12 +1559,12 @@ function vFuturo(){
       <tr><th scope="row">Gastos fijos<small>con préstamo y huchas</small></th>${rows.map(r => cell(r.gas - r.sobre ? -(r.gas - r.sobre) : 0, {cur:r.actual})).join('')}</tr>
       <tr><th scope="row">Sobre<small>según las recargas del mes</small></th>${rows.map(r => { const dS = Number(S.cfg.sobre.dia) || 0, n = recargasEnMes(r.ym, dS); return r.sobre ? `<td class="${r.actual ? 'cur' : ''}">${eur(-r.sobre, {dec:0})}<small>${n} ${diaPl(dS)}</small></td>` : `<td class="dim ${r.actual ? 'cur' : ''}">—</td>`; }).join('')}</tr>
       <tr><th scope="row">+ Gastos planificados</th>${rows.map(r => cell(r.plGas ? -r.plGas : 0, {cur:r.actual})).join('')}</tr>
-      <tr><th scope="row">Real hasta hoy<small>ingresos − gastos</small></th>${rows.map(r => r.actual ? cell(r2(r.realI - r.realG), {cur:true, neg:true}) : '<td class="dim">—</td>').join('')}</tr>
-      <tr class="tot"><th scope="row">Ahorro neto</th>${rows.map(r => `<td class="${r.actual ? 'cur' : ''} ${r.neto < 0 ? 'neg' : ''}">${eur(r.neto, {dec:0})}</td>`).join('')}</tr>
+      <tr><th scope="row">Lo que llevas<small>ingresos − gastos − huchas</small></th>${rows.map(r => r.actual ? cell(r.real, {cur:true, neg:true}) : '<td class="dim">—</td>').join('')}</tr>
+      <tr class="tot"><th scope="row">Te sobra</th>${rows.map(r => `<td class="${r.actual ? 'cur' : ''} ${r.neto < 0 ? 'neg' : ''}">${eur(r.neto, {dec:0})}</td>`).join('')}</tr>
       <tr><th scope="row">Acumulado</th>${rows.map(r => `<td class="${r.actual ? 'cur' : ''} ${r.acum < 0 ? 'neg' : ''}">${eur(r.acum, {dec:0})}</td>`).join('')}</tr>
     </tbody></table></div>
     <p class="muted">Desliza la tabla para ver los 12 meses.</p>${media}${notaNomina()}
-    <details class="how"><summary>Cómo se calcula</summary><p>Ingresos y gastos fijos salen de tus fijos de cada mes. Si tu nómina cambia cada mes, se usa la media de las últimas tres que hayas anotado; si la de un mes ya la has cobrado, se usa lo que cobraste. El sobre cuenta las recargas reales de cada mes: 4 o 5 según cuántos ${diaPl(S.cfg.sobre.dia)} tenga. Las pagas extra salen de Ajustes → Sueldo y pagas. La cuota del préstamo deja de contar cuando lo terminas. Lo que apartas en huchas para gastos cuenta como gasto previsto, porque lo vas a gastar. Lo que va a ahorro e inversión no es gasto: es parte del ahorro. El mes en curso se queda con lo que ya has anotado o con lo previsto, lo que sea mayor.</p></details></section>
+    <details class="how"><summary>Cómo se calcula</summary><p>Ingresos y gastos fijos salen de tus fijos de cada mes. Si tu nómina cambia cada mes, se usa la media de las últimas tres que hayas anotado; si la de un mes ya la has cobrado, se usa lo que cobraste. El sobre cuenta las recargas reales de cada mes: 4 o 5 según cuántos ${diaPl(S.cfg.sobre.dia)} tenga. Las pagas extra salen de Ajustes → Sueldo y pagas. La cuota del préstamo deja de contar cuando lo terminas. Lo que apartas en huchas para gastos cuenta como gasto previsto, porque lo vas a gastar. Lo que va a ahorro e inversión no es gasto: es parte del ahorro. El mes en curso se queda con lo que ya has anotado o con lo previsto, lo que sea mayor. Los meses cerrados se calculan igual, con lo que de verdad entró, gastaste y apartaste.</p></details></section>
    <section class="card"><div style="display:grid;gap:4px"><h2>Gastos e ingresos planificados</h2><p class="muted">Lo que ya sabes que viene: un viaje, regalos, una compra a plazos, un bono…</p></div>
     <div class="recbtns"><button class="btn small primary" data-act="new-plan" data-t="gasto">+ Gasto futuro</button><button class="btn small ghost" data-act="new-plan" data-t="ingreso">+ Ingreso futuro</button></div>
     ${plans.length ? `<div class="mlist">${plans.map(p => {
