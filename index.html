@@ -145,6 +145,15 @@ b{font-weight:700}
 .hdr .kpi.dark{background:rgba(255,255,255,.18)}.hdr .kpi.dark span{color:var(--hero-mute)}
 .hdr .seg{margin-top:12px;background:rgba(255,255,255,.1)}
 .hdr .seg button{color:var(--hero-mute)}.hdr .seg button[aria-pressed="true"]{background:rgba(255,255,255,.2);color:var(--hero-ink);box-shadow:none}
+/* La tarjeta blanca de los días: la misma línea de días que el mes, en claro */
+.pcardS{gap:10px}.pcardS .tl{margin-top:4px}.pquedan{font-size:13px;color:var(--ink-3);font-weight:600;white-space:nowrap}
+.pcardS .tl-dots i{background:var(--line)}.pcardS .tl-dots i.on{background:#B9C7BD}
+.pcardS .tl-dots i.today,.pcardS .tl-dots i.today::before{background:var(--accent)}
+.pcardS .tl-lbl{color:var(--ink-3)}.pcardS .tl-lbl .hoy{color:var(--ink)}
+.ppie{display:grid;grid-template-columns:1fr 1fr;gap:12px;padding-top:12px;border-top:1px solid var(--line)}
+.ppie div{display:grid;gap:2px;min-width:0}.ppie div+div{text-align:right}
+.ppie span{font-size:13px;color:var(--ink-3)}.ppie b{font-size:18px;color:var(--ink);font-weight:800;letter-spacing:-.02em;font-variant-numeric:tabular-nums;white-space:nowrap}.ppie b.p{color:var(--pos)}
+.pnota{font-size:12.5px;color:var(--ink-3)}.pcardS .hero-note{color:var(--warn);margin-top:0}.pcardS .hero-sub{color:var(--ink-3);margin-top:0}
 .tiles2{display:grid;grid-template-columns:1fr 1fr;gap:12px}
 .tile2{background:var(--surface);border-radius:22px;padding:14px 16px;text-align:left;box-shadow:var(--shadow);display:grid;gap:4px;min-width:0;cursor:pointer}
 .tile2 span{font-size:13px;color:var(--ink-3);font-weight:500}.tile2 b{font-size:clamp(18px,5.6vw,22px);font-weight:800;letter-spacing:-.02em;font-variant-numeric:tabular-nums;white-space:nowrap}
@@ -262,7 +271,11 @@ label.prow{cursor:pointer}
 .pchart .ln.f{stroke-dasharray:4 5;opacity:.85}
 .pchart .ar{fill:var(--accent);opacity:.14}
 .pchart .pt{fill:var(--accent);stroke:var(--pat);stroke-width:2}
-.pcard{gap:4px;padding:14px 14px 10px}.pcard .ptip{margin-top:0;text-align:center}.pcard .pchart .pt{stroke:var(--surface)}.pcard .pchart .pt.f{fill:var(--surface)}
+/* La gráfica del patrimonio sobre el verde */
+.hdr .ptip{text-align:center;color:var(--hero-mute);margin-top:12px}.hdr .ptip b{color:var(--hero-ink)}
+.hdr .pchart{margin-top:4px}.hdr .pchart .ln{stroke:var(--hero-pos)}.hdr .pchart .ar{fill:var(--hero-pos);opacity:.14}
+.hdr .pchart .pt{fill:var(--hero-pos);stroke:var(--hero-2)}.hdr .pchart .pt.f{fill:var(--hero-2);stroke:var(--hero-pos)}
+.hdr .pchart .hv{fill:var(--hero-1);stroke:var(--hero-pos)}.hdr .pchart .hvl{stroke:var(--hero-mute)}.hdr .pchart text{fill:var(--hero-mute)}
 .pchart .pt.f{fill:var(--pat);stroke:var(--accent);stroke-width:2}
 .pchart .hv{fill:var(--surface);stroke:var(--accent);stroke-width:2.5}
 .pchart .hvl{stroke:var(--ink-3);stroke-width:1;stroke-dasharray:2 3}
@@ -1167,7 +1180,7 @@ function proximos(hoy, dias = 35){
 function vInicio(){
   if (!S.cfg) return (S.def.cfg || S.mode !== 'db') ? (S.mode === 'cargando' ? vCargando() : vBienvenida()) : vCargando();
   const hoy = hoyISO();
-  return vHdrInicio(hoy) + banner() + vSobrante(hoy) + vNomina(hoy) + vStbyIrpf() + (stbyPend().length ? vStbyMini() : '') + vTiles(hoy) + vAvisos(hoy) + vUltimos() + vProximos(hoy);
+  return vHdrInicio(hoy) + banner() + vPeriodo(hoy) + vSobrante(hoy) + vNomina(hoy) + vStbyIrpf() + (stbyPend().length ? vStbyMini() : '') + vAvisos(hoy) + vUltimos() + vProximos(hoy);
 }
 /* Inicio: lo que te queda (semana o mes) en la cabecera verde, con los atajos debajo */
 function vHdrInicio(hoy){
@@ -1175,32 +1188,33 @@ function vHdrInicio(hoy){
   const seg = haySobre ? `<div class="hseg2"><div class="hseg" role="group" aria-label="Periodo"><button data-act="hero" data-v="semana" aria-pressed="${modo === 'semana'}">Semana</button><button data-act="hero" data-v="mes" aria-pressed="${modo === 'mes'}">Mes</button></div></div>` : '';
   let cuerpo, over;
   if (modo === 'semana'){
-    const e = sobreSemana(hoy), idx = diffDays(e.ini, hoy), dia = DIAS[sb.dia], LETRA = ['D','L','M','X','J','V','S']; over = e.queda < 0;
-    const rango = `del ${fechaDM(e.ini)} al ${fechaDM(e.fin)}`;
+    const e = sobreSemana(hoy), dia = DIAS[sb.dia]; over = e.queda < 0;
     const sub = over ? `Lo que gastes hasta el ${dia} sale de otro sitio` : e.queda > 0 ? `Unos ${eur(e.porDia)} al día hasta el ${dia}` : `Sobre gastado. Recargas el ${dia}`;
-    const dias = Array.from({length:7}, (_, i) => `<div class="${i < idx ? 'pas' : i === idx ? 'hoy' : ''}"><i></i>${LETRA[fromISO(addDays(e.ini, i)).getDay()]}</div>`).join('');
-    const notas = [e.arrIn > 0 && `Incluye ${eur(e.arrIn)} que te sobraron la semana pasada.`, e.adelProx > 0 && `Has adelantado ${eur(e.adelProx)} de la semana que viene: el ${dia} solo te pasas ${eur(r2(sb.importe - e.adelProx))}.`,
-      e.aMitad && 'Esta semana cuenta lo que hay en la tarjeta, porque pusiste su saldo a mitad de semana.'].filter(Boolean).map(t => `<p class="hnota">${t}</p>`).join('');
-    cuerpo = `<div class="hsal"><div class="k">${over ? `Te has pasado ${rango}` : e.aMitad ? `Te queda en la tarjeta ${rango}` : `Te queda ${rango}`}</div><div class="big">${eur(over ? -e.queda : e.queda)}</div><div class="sub">${sub}</div></div>
-      <div class="hdias" aria-hidden="true">${dias}</div>
-      <div class="hpie"><span>Sobre <b>${eur(e.disponible)}</b>${e.adelDe > 0 ? ` <small>(adelantaste ${eur(e.adelDe, {dec:0})})</small>` : ''}</span><span>Gastado <b>${eur(e.gastado)}</b></span></div>${notas}${heroExtra(sb, e)}`;
+    cuerpo = `<div class="hsal"><div class="k">${over ? 'Te has pasado esta semana' : e.aMitad ? 'Te queda en la tarjeta' : 'Te queda esta semana'}</div><div class="big">${eur(over ? -e.queda : e.queda)}</div><div class="sub">${sub}</div></div>`;
   } else {
-    const ym = ymOf(hoy), dia = Number(hoy.slice(8)), M = sobraMes(hoy), mc = MESES_C[Number(ym.slice(5)) - 1]; over = M.sobra < 0;
+    const ym = ymOf(hoy), M = sobraMes(hoy); over = M.sobra < 0;
     const falta = [M.pendFijos && `fijos ${eur(M.pendFijos, {dec:0})}`, M.sobre && `sobre ${eur(M.sobre, {dec:0})}`, M.pendHuchas && `huchas ${eur(M.pendHuchas, {dec:0})}`, M.plan && `planificados ${eur(M.plan, {dec:0})}`].filter(Boolean);
     cuerpo = `<div class="hsal"><div class="k">${over ? 'Este mes te faltarán' : `Te sobrará en ${mesNombre(ym)}`}</div><div class="big">${eur(Math.abs(M.sobra))}</div>
-      <div class="sub">${falta.length ? `Cuando pagues lo que falta: ${falta.join(', ')}.` : 'Ya has pagado todo lo de este mes.'}${M.ahorroMes > 0 ? ` Además, apartas ${eur(M.ahorroMes, {dec:0})} a ${esc(M.ahorroA)}.` : ''}</div></div>
-      ${timeline(diasMes(ym), dia - 1, `1 ${mc}`, `${diasMes(ym)} ${mc}`, `Hoy, ${dia}`)}
-      <div class="hpie"><span>Ingresos <b class="p">${eur(r2(M.ing + M.pendIng), {signo:true})}</b></span><span>Gastado y apartado <b>${eur(r2(M.gas + M.huchas))}</b></span></div>`;
+      <div class="sub">${falta.length ? `Cuando pagues lo que falta: ${falta.join(', ')}.` : 'Ya has pagado todo lo de este mes.'}${M.ahorroMes > 0 ? ` Además, apartas ${eur(M.ahorroMes, {dec:0})} a ${esc(M.ahorroA)}.` : ''}</div></div>`;
   }
   const acc = `<div class="hacc">${haySobre ? `<button data-act="adelanto"><i>${ic('ffwd', 20, 1.9)}</i>Adelantar</button>` : ''}<button data-act="new-tras"><i>${ic('arrows', 21, 1.9)}</i>Traspaso</button><button data-act="stby"><i>${ic('ticket', 21, 1.9)}</i>STBY</button></div>`;
   return vHdr({title:`${saludo()}, ${esc(S.cfg.nombre)}`, sub:fechaLarga(hoy), greet:true, acts:btnOjo() + btnAjustes(), cls:over ? 'is-over' : '', body:seg + cuerpo + acc});
 }
-/* Debajo de la cabecera: el otro periodo (para cambiar de vista) y el patrimonio */
-function vTiles(hoy){
+/* Debajo del verde, en blanco: los días de la semana o del mes, con el de hoy marcado, y lo que llevas */
+function vPeriodo(hoy){
   const sb = S.cfg.sobre, haySobre = sb.importe > 0 && sb.cuenta, modo = haySobre ? (S.hero || 'semana') : 'mes';
-  const otro = modo === 'semana' ? (() => { const v = sobraMes(hoy).sobra; return `<button class="tile2" data-act="hero" data-v="mes"><span>Este mes</span><b class="${v < 0 ? 'neg' : ''}">${eur(v)}</b></button>`; })()
-    : haySobre ? (() => { const q = sobreSemana(hoy).queda; return `<button class="tile2" data-act="hero" data-v="semana"><span>Esta semana</span><b class="${q < 0 ? 'neg' : ''}">${eur(q)}</b></button>`; })() : '';
-  return `<div class="tiles2">${otro}<button class="tile2" data-act="tab" data-tab="patrimonio"><span>Patrimonio</span><b>${eur(patData().neto, {dec:0})}</b></button></div>`;
+  if (modo === 'semana'){
+    const e = sobreSemana(hoy), idx = diffDays(e.ini, hoy), dia = DIAS[sb.dia];
+    const notas = [e.arrIn > 0 && `Incluye ${eur(e.arrIn)} que te sobraron la semana pasada.`, e.adelProx > 0 && `Has adelantado ${eur(e.adelProx)} de la semana que viene: el ${dia} solo te pasas ${eur(r2(sb.importe - e.adelProx))}.`,
+      e.aMitad && 'Esta semana cuenta lo que hay en la tarjeta, porque pusiste su saldo a mitad de semana.'].filter(Boolean).map(t => `<p class="pnota">${t}</p>`).join('');
+    return `<section class="card pcardS" aria-label="Días de esta semana"><div class="card-h"><h2>Semana del ${fechaDM(e.ini)} al ${fechaDM(e.fin)}</h2><span class="pquedan">${e.diasRest === 1 ? 'Mañana recargas' : `Quedan ${e.diasRest} días`}</span></div>
+      ${timeline(7, idx, fechaCorta(e.ini).replace(/ \w+$/, ''), fechaCorta(e.fin).replace(/ \w+$/, ''), `Hoy · ${DIAS_C[fromISO(hoy).getDay()]}`)}
+      <div class="ppie"><div><span>Sobre</span><b>${eur(e.disponible)}</b></div><div><span>Gastado</span><b>${eur(e.gastado)}</b></div></div>${e.adelDe > 0 ? `<p class="pnota">Este sobre es de ${eur(e.disponible)} porque adelantaste ${eur(e.adelDe)} la semana pasada.</p>` : ''}${notas}${heroExtra(sb, e)}</section>`;
+  }
+  const ym = ymOf(hoy), dia = Number(hoy.slice(8)), dRest = diasMes(ym) - dia, M = sobraMes(hoy), mc = MESES_C[Number(ym.slice(5)) - 1];
+  return `<section class="card pcardS" aria-label="Días de este mes"><div class="card-h"><h2>${cap(mesAnyo(ym))}</h2><span class="pquedan">${dRest === 0 ? 'Último día' : dRest === 1 ? 'Queda 1 día' : `Quedan ${dRest} días`}</span></div>
+    ${timeline(diasMes(ym), dia - 1, `1 ${mc}`, `${diasMes(ym)} ${mc}`, `Hoy · ${dia}`)}
+    <div class="ppie"><div><span>Ingresos</span><b class="p">${eur(r2(M.ing + M.pendIng), {signo:true})}</b></div><div><span>Gastado y apartado</span><b>${eur(r2(M.gas + M.huchas))}</b></div></div></section>`;
 }
 function vCargando(){ return vTop('Hola, Jordi', {sub:fechaLarga(hoyISO()), greet:true}) + `<section class="hero" aria-busy="true"><p class="hero-cap">Abriendo tus cuentas…</p><div class="hero-skel"></div></section>`; }
 function vBienvenida(){
@@ -1463,8 +1477,9 @@ function vPatrimonio(){
   const grp = (act, attrs, icon, cls, n, sub, v, frac, neg) => `<button class="row grp" data-act="${act}" ${attrs}><span class="ico ${cls}">${ic(icon)}</span><span class="r-main"><span class="grp-top"><span class="r-t">${n}</span><span class="r-v ${neg ? 'neg' : ''}">${eur(v)}</span></span><span class="gbar ${neg ? 'deu' : ''}"><i style="width:${(frac*100).toFixed(1)}%"></i></span><span class="grp-s"><span>${sub}</span><span>${(frac*100).toFixed(1).replace('.', ',')} %</span></span></span><span class="chev">${ic('right', 20)}</span></button>`;
   const deuSub = P.deu.length ? (P.deu.length === 1 ? (P.deu[0].e.pendiente > 0 && P.deu[0].e.finYm ? `Terminas en ${mesAnyo(P.deu[0].e.finYm)}` : 'Pagado') : `${P.deu.length} préstamos`) : 'Sin deudas';
   return vHdr({title:'Patrimonio', acts:btnOjo() + btnAjustes(), body:`<div class="hsal"><div class="k">Patrimonio neto</div><div class="big">${eur(P.neto)}</div>
-     <div class="sub">${chg != null ? `<b class="${chg < 0 ? 'neg' : ''}">${chg >= 0 ? '↑' : '↓'} ${eur(chg, {signo:true, dec:0})}</b> desde el ${fechaDM(ini.f)}` : fin ? `Dentro de 12 meses, unos <b class="${fin.v < P.neto ? 'neg' : ''}">${eur(fin.v, {dec:0})}</b>` : ''}</div></div>`}) + banner()
-   + `${s ? `<section class="card pcard"><p class="ptip">Línea continua: real. Discontinua: previsto. Toca la gráfica.</p>${pchartSVG(s)}</section>` : ''}
+     <div class="sub">${chg != null ? `<b class="${chg < 0 ? 'neg' : ''}">${chg >= 0 ? '↑' : '↓'} ${eur(chg, {signo:true, dec:0})}</b> desde el ${fechaDM(ini.f)}` : fin ? `Dentro de 12 meses, unos <b class="${fin.v < P.neto ? 'neg' : ''}">${eur(fin.v, {dec:0})}</b>` : ''}</div></div>
+     ${s ? `<p class="ptip">Línea continua: real. Discontinua: previsto. Toca la gráfica.</p>${pchartSVG(s)}` : ''}`}) + banner()
+   + `
    <section class="card" style="padding:8px 20px"><div class="rows">
      ${P.groups.map(g => grp('grupo', `data-k="${g.k}"`, g.icon, g.cls, g.t, g.cs.length ? `${g.cs.length} ${g.cs.length === 1 ? 'cuenta' : 'cuentas'}` : 'Sin cuentas', g.tot, pc(g.tot), false)).join('')}
      ${grp('stby', '', 'ticket', 'tr', 'Te deben', P.pend.length ? `STBY · ${P.pend.length} sin cobrar` : 'STBY · nada pendiente', P.debe, pc(P.debe), false)}
