@@ -559,46 +559,39 @@ body.locked{overflow:hidden}
 /* Aviso flotante */
 .toast{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(70px + var(--nav-b));z-index:60;background:var(--inv-bg);color:var(--inv-ink);border-radius:18px;padding:11px 12px 11px 16px;display:flex;gap:12px;align-items:center;width:max-content;max-width:calc(100% - 32px);box-shadow:var(--lift);font-size:12.5px;font-weight:600}
 .toast button{color:var(--inv-ink);font-weight:800;text-decoration:underline;text-underline-offset:3px;padding:4px 6px}
-/* Transiciones al cambiar de pantalla, como en aerovanceMX: Motion Prompt #057 (Tabs) · MIT License (c) 2026 Shohei Ohtaki · https://showheyohtaki.github.io/motion-prompt/#057
-   Lo que marca dónde estás (la pestaña de abajo, el botón de Semana/Mes, Gastos/Ingresos/Futuro) va a su sitio nuevo en 0,25 s,
-   la cabecera verde cambia de alto en ese tiempo y el contenido se funde en 0,2 s; 0,1 s después entra el nuevo subiendo 8 px.
-   data-vt (en <html>) dice qué se anima: page (cambio de pestaña), push/pop (entrar en Ajustes o STBY y volver), tab (pestañas de Análisis) o periodo (Semana/Mes). */
-::view-transition-group(main){background:var(--bg)}
-[data-vt="page"] #view,[data-vt="tab"] #view,[data-vt="push"] #view,[data-vt="pop"] #view{view-transition-name:main}
-[data-vt="page"] #view .hdr,[data-vt="tab"] #view .hdr{view-transition-name:hdr}
-[data-vt="page"] .tab[data-tab="inicio"],[data-vt="push"] .tab[data-tab="inicio"],[data-vt="pop"] .tab[data-tab="inicio"]{view-transition-name:t-inicio}
-[data-vt="page"] .tab[data-tab="movimientos"],[data-vt="push"] .tab[data-tab="movimientos"],[data-vt="pop"] .tab[data-tab="movimientos"]{view-transition-name:t-movs}
-[data-vt="page"] .tab[data-tab="patrimonio"],[data-vt="push"] .tab[data-tab="patrimonio"],[data-vt="pop"] .tab[data-tab="patrimonio"]{view-transition-name:t-pat}
-[data-vt="page"] .tab[data-tab="analisis"],[data-vt="push"] .tab[data-tab="analisis"],[data-vt="pop"] .tab[data-tab="analisis"]{view-transition-name:t-ana}
+/* Transiciones, a partir de aerovanceMX: Motion Prompt #057 (Tabs) · MIT License (c) 2026 Shohei Ohtaki · https://showheyohtaki.github.io/motion-prompt/#057
+   Al tocar una pestaña de abajo, Semana/Mes o Gastos/Ingresos/Futuro, solo se desliza el botón marcado (0,3 s); la pantalla cambia al momento.
+   Entrar en Ajustes o STBY: la pantalla llega desde la derecha; al volver, sale hacia la derecha (0,42 s, como en el iPhone).
+   La barra de abajo y el + van siempre por encima, sin transparentarse.
+   data-vt (en <html>) dice qué se anima: page (pestañas de abajo), push/pop (Ajustes o STBY), tab (Análisis) o periodo (Semana/Mes). */
+[data-vt] .navbar{view-transition-name:navbar}
+[data-vt] .fab{view-transition-name:fab}
+[data-vt] .tab[data-tab="inicio"]{view-transition-name:t-inicio}
+[data-vt] .tab[data-tab="movimientos"]{view-transition-name:t-movs}
+[data-vt] .tab[data-tab="patrimonio"]{view-transition-name:t-pat}
+[data-vt] .tab[data-tab="analisis"]{view-transition-name:t-ana}
 [data-vt="tab"] .hdr .seg button[aria-pressed="true"],[data-vt="periodo"] .hdr .hseg button[aria-pressed="true"]{view-transition-name:seg-ind}
-[data-vt="periodo"] .hsal{view-transition-name:seg-body}
-[data-vt="periodo"] .pcardS{view-transition-name:seg-body2}
-::view-transition-group(t-inicio),::view-transition-group(t-movs),::view-transition-group(t-pat),::view-transition-group(t-ana),::view-transition-group(seg-ind),::view-transition-group(hdr){animation-duration:250ms;animation-timing-function:cubic-bezier(0.65,0,0.35,1)}
-::view-transition-old(t-inicio),::view-transition-new(t-inicio),::view-transition-old(t-movs),::view-transition-new(t-movs),::view-transition-old(t-pat),::view-transition-new(t-pat),::view-transition-old(t-ana),::view-transition-new(t-ana),::view-transition-old(seg-ind),::view-transition-new(seg-ind){animation-duration:250ms}
+[data-vt="push"] #view,[data-vt="pop"] #view{view-transition-name:main}
+/* La pantalla cambia al momento: la imagen nueva tapa la de antes desde el primer instante */
+::view-transition-old(root){animation:none;mix-blend-mode:normal;display:none}
+::view-transition-new(root){animation:none;mix-blend-mode:normal}
+::view-transition-group(navbar),::view-transition-group(fab){animation:none}
+::view-transition-old(navbar),::view-transition-old(fab){display:none}
+::view-transition-new(navbar),::view-transition-new(fab){animation:none}
+/* El botón marcado se desliza a su sitio */
+::view-transition-group(t-inicio),::view-transition-group(t-movs),::view-transition-group(t-pat),::view-transition-group(t-ana),::view-transition-group(seg-ind){animation-duration:300ms;animation-timing-function:cubic-bezier(0.65,0,0.35,1)}
 ::view-transition-old(t-inicio),::view-transition-new(t-inicio),::view-transition-old(t-movs),::view-transition-new(t-movs),::view-transition-old(t-pat),::view-transition-new(t-pat),::view-transition-old(t-ana),::view-transition-new(t-ana){height:100%;object-fit:none;object-position:center}
-::view-transition-old(hdr),::view-transition-new(hdr){height:100%;object-fit:none;object-position:top;animation-duration:250ms}
-/* Mientras cambia de alto, el verde sigue detrás del texto que se funde (sin el curvado blanco de abajo) */
-::view-transition-group(hdr){background:linear-gradient(180deg,var(--hero-1),var(--hero-2)) top/100% calc(100% - 24px) no-repeat}
-::view-transition-group(main),::view-transition-group(seg-body),::view-transition-group(seg-body2){animation:none}
-::view-transition-old(main),::view-transition-old(seg-body),::view-transition-old(seg-body2){animation:vt-out 150ms linear both}
-::view-transition-new(main),::view-transition-new(seg-body),::view-transition-new(seg-body2){animation:vt-in 200ms ease-out 90ms both}
-::view-transition-old(hdr),::view-transition-old(seg-ind){animation:vt-out 120ms linear both}
-::view-transition-new(hdr),::view-transition-new(seg-ind){animation:vt-fade 150ms linear 80ms both}
-/* Entrar en Ajustes o STBY: la pantalla nueva llega desde la derecha y la de antes se aparta un poco; al volver, al revés (como en el iPhone) */
-[data-vt="push"]::view-transition-new(main){animation:vt-push-in 360ms cubic-bezier(.32,.72,0,1) both;box-shadow:-10px 0 28px rgba(0,0,0,.14)}
-[data-vt="push"]::view-transition-old(main){animation:vt-push-out 360ms cubic-bezier(.32,.72,0,1) both}
-[data-vt="pop"]::view-transition-old(main){animation:vt-pop-out 360ms cubic-bezier(.32,.72,0,1) both;z-index:1;box-shadow:-10px 0 28px rgba(0,0,0,.14)}
-[data-vt="pop"]::view-transition-new(main){animation:vt-pop-in 360ms cubic-bezier(.32,.72,0,1) both}
-@keyframes vt-fade{from{opacity:0}}
+::view-transition-old(t-inicio),::view-transition-new(t-inicio),::view-transition-old(t-movs),::view-transition-new(t-movs),::view-transition-old(t-pat),::view-transition-new(t-pat),::view-transition-old(t-ana),::view-transition-new(t-ana),::view-transition-old(seg-ind),::view-transition-new(seg-ind){animation-duration:300ms}
+/* Ajustes y STBY: entran desde la derecha; la de antes se aparta un poco y se oscurece levemente */
+::view-transition-group(main){animation:none;background:var(--bg)}
+[data-vt="push"]::view-transition-new(main){animation:vt-push-in 420ms cubic-bezier(.32,.72,0,1) both;box-shadow:-10px 0 28px rgba(0,0,0,.14)}
+[data-vt="push"]::view-transition-old(main){animation:vt-push-out 420ms cubic-bezier(.32,.72,0,1) both}
+[data-vt="pop"]::view-transition-old(main){animation:vt-pop-out 420ms cubic-bezier(.32,.72,0,1) both;z-index:1;box-shadow:-10px 0 28px rgba(0,0,0,.14)}
+[data-vt="pop"]::view-transition-new(main){animation:vt-pop-in 420ms cubic-bezier(.32,.72,0,1) both}
 @keyframes vt-push-in{from{transform:translateX(100%)}}
-@keyframes vt-push-out{to{transform:translateX(-25%);opacity:.6}}
+@keyframes vt-push-out{to{transform:translateX(-25%);filter:brightness(.9)}}
 @keyframes vt-pop-out{to{transform:translateX(100%)}}
-@keyframes vt-pop-in{from{transform:translateX(-25%);opacity:.6}}
-::view-transition-old(root){animation:none;mix-blend-mode:normal}
-::view-transition-new(root){animation:vt-swap 100ms steps(1,end) both;mix-blend-mode:normal}
-@keyframes vt-out{to{opacity:0}}
-@keyframes vt-in{from{opacity:0;transform:translateY(8px)}}
-@keyframes vt-swap{from{opacity:0}to{opacity:1}}
+@keyframes vt-pop-in{from{transform:translateX(-25%);filter:brightness(.9)}}
 @media (prefers-reduced-motion: reduce){ .lock-dots.shake{animation:none} .sheet{animation:none} details.card>summary .chev{transition:none} .mchips{scroll-behavior:auto} }
 @media (max-width:360px){ .tiles,.grid4{gap:10px} .tile,.mini{padding:12px} .grid2{grid-template-columns:1fr} .kpis{gap:8px} .kpi{padding:12px 10px} }
 </style>
