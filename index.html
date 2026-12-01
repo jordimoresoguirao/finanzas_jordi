@@ -1244,15 +1244,17 @@ function vHdrInicio(hoy){
   const acc = `<div class="hacc">${haySobre ? `<button data-act="adelanto"><i>${ic('ffwd', 20, 1.9)}</i>Adelantar</button>` : ''}<button data-act="new-tras"><i>${ic('arrows', 21, 1.9)}</i>Traspaso</button><button data-act="stby"><i>${ic('ticket', 21, 1.9)}</i>STBY</button></div>`;
   return vHdr({title:`${saludo()}, ${esc(S.cfg.nombre)}`, sub:fechaLarga(hoy), greet:true, acts:btnOjo() + btnAjustes(), cls:over ? 'is-over' : '', body:seg + cuerpo + acc});
 }
-/* Del 28 al 5 del mes siguiente, la app pregunta cuánto tienes de verdad en ahorro e inversión (intereses, bolsa) */
+/* El último día de cada mes, la app pregunta cuánto tienes de verdad en ahorro e inversión (intereses, bolsa), antes del traspaso del día 1.
+   Si ese día no contestas, lo sigue preguntando hasta el 5 del mes siguiente, recordando que el traspaso ya va incluido */
 function lecturaPendiente(hoy){
-  const d = Number(hoy.slice(8)), ym = d >= 28 ? ymOf(hoy) : d <= 5 ? addMonths(ymOf(hoy), -1) : null; if (!ym || S.cfg.lecturaVista === ym) return null;
-  const desde = `${ym}-28`, cs = ordenCuentas().filter(c => esAhorro(c) && !lecturasCta(c).some(x => x.fecha >= desde));
-  return cs.length ? {ym, cs} : null;
+  const d = Number(hoy.slice(8)), ultimo = d === diasMes(ymOf(hoy)), ym = ultimo ? ymOf(hoy) : d <= 5 ? addMonths(ymOf(hoy), -1) : null;
+  if (!ym || S.cfg.lecturaVista === ym) return null;
+  const desde = `${ym}-${pad(diasMes(ym))}`, cs = ordenCuentas().filter(c => esAhorro(c) && !lecturasCta(c).some(x => x.fecha >= desde));
+  return cs.length ? {ym, cs, tarde:!ultimo} : null;
 }
 function vLecturaMes(hoy){
   const x = lecturaPendiente(hoy); if (!x) return '';
-  return `<section class="card nudge"><div style="display:grid;gap:6px"><h2 class="big">¿Cuánto tienes en ${x.cs.length === 1 ? esc(x.cs[0].nombre) : 'tus inversiones'}?</h2><p class="muted">Cierre de ${mesNombre(x.ym)}. Mira cada app y pon lo que tienes hoy: así la app separa lo que aportaste de lo que ganaste o perdiste.</p></div>
+  return `<section class="card nudge"><div style="display:grid;gap:6px"><h2 class="big">¿Cuánto tienes en ${x.cs.length === 1 ? esc(x.cs[0].nombre) : 'tus inversiones'}?</h2><p class="muted">Cierre de ${mesNombre(x.ym)}. Mira cada app y pon lo que tienes hoy: así la app separa lo que aportaste de lo que ganaste o perdiste.${x.tarde ? ' Si el traspaso de este mes ya ha llegado, ponlo con él incluido.' : ''}</p></div>
     <div class="form">${x.cs.map(c => `<div class="fld"><label for="lm-${esc(c.id)}">${esc(c.nombre)}</label><div class="amount sm"><input id="lm-${esc(c.id)}" data-lm="${esc(c.id)}" inputmode="decimal" value="${fmtIn(saldo(c))}"><span>€</span></div></div>`).join('')}</div>
     <div class="recbtns"><button class="btn primary" data-act="lectura-si">Guardar</button><button class="btn ghost" data-act="lectura-no">Ahora no</button></div></section>`;
 }
