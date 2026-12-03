@@ -695,13 +695,16 @@ const recargasEnMes = (ym, dia) => recargasEntre(addDays(ym+'-01', -1), `${ym}-$
 const adelantoA = (movs, fecha) => r2(movs.reduce((a,m) => a + (m.tipo === 'traspaso' && m.adelanto === fecha ? m.importe : 0), 0));
 const adelantosEntre = (movs, desdeExcl, hastaIncl) => r2(movs.reduce((a,m) => a + (m.tipo === 'traspaso' && m.adelanto && m.adelanto > desdeExcl && m.adelanto <= hastaIncl ? m.importe : 0), 0));
 
+/* Momento de un movimiento dentro de su día: los fijos (el alquiler, el traspaso al ahorro…) cuentan como del principio del día,
+   aunque la app los apunte más tarde; lo demás, cuando lo anotaste. Así un fijo que se vuelve a apuntar no se cuenta dos veces */
+const tsMov = m => m.rec ? m.fecha + 'T00:00:00.000Z' : (m.creado || '');
 /* Saldo de una cuenta = saldo base + movimientos posteriores + recargas automáticas del sobre */
 function saldoCuenta(c, movs, sobre, hoy){
   if (!c) return 0;
   let s = Number(c.saldoBase)||0; const fb = c.fechaBase || '0000-00-00', ts = c.baseTs || '';
   for (const m of movs){
     if (m.fecha > hoy) continue;
-    if (!(m.fecha > fb || (m.fecha === fb && (m.creado||'') > ts))) continue;
+    if (!(m.fecha > fb || (m.fecha === fb && tsMov(m) > ts))) continue;
     if (m.tipo==='gasto' && m.cuenta===c.id) s -= m.importe;
     else if (m.tipo==='ingreso' && m.cuenta===c.id) s += m.importe;
     else if (m.tipo==='traspaso'){ if (m.desde===c.id) s -= m.importe; if (m.hacia===c.id) s += m.importe; }
@@ -1511,7 +1514,7 @@ function saldoEn(c, f){
 function tramo(c, a, b){
   /* Lo que entró o salió entre las dos lecturas; los movimientos del mismo día de la segunda que se apuntaron después de ella no cuentan */
   const ef = m => m.tipo === 'gasto' && m.cuenta === c.id ? -m.importe : m.tipo === 'ingreso' && m.cuenta === c.id ? m.importe : m.tipo === 'traspaso' ? (m.hacia === c.id ? m.importe : 0) - (m.desde === c.id ? m.importe : 0) : 0;
-  const despues = S.movs.filter(m => m.fecha === b.fecha && (m.creado || '') > (b.ts || '') && (m.fecha > a.fecha || (m.creado || '') > (a.ts || ''))).reduce((t, m) => t + ef(m), 0);
+  const despues = S.movs.filter(m => m.fecha === b.fecha && tsMov(m) > (b.ts || '') && (m.fecha > a.fecha || tsMov(m) > (a.ts || ''))).reduce((t, m) => t + ef(m), 0);
   const aportado = r2(saldoCuenta({...c, saldoBase:0, fechaBase:a.fecha, baseTs:a.ts}, S.movs, S.cfg.sobre, b.fecha) - despues);
   return {desde:a.fecha, hasta:b.fecha, aportado:r2(aportado), gana:r2(b.saldo - a.saldo - aportado), saldo:b.saldo};
 }
