@@ -972,7 +972,7 @@ const ordenMovs = (a,b) => a.fecha < b.fecha ? 1 : a.fecha > b.fecha ? -1 : ((b.
 function after(){
   S.movs.sort(ordenMovs);
   schedule();
-  if (S.cfg && !S.generado && S.def.cfg && S.def.rec && S.def.mov){ S.generado = true; generarRecurrentes(); }
+  if (S.cfg && !S.generado && S.def.cfg && S.def.rec && S.def.mov && (!conSync() || syncHecho)){ S.generado = true; generarRecurrentes(); }
   /* La primera vez, deja guardado el mes de inicio para que no cambie con el tiempo */
   if (S.cfg && !S.cfg.inicio && S.def.cfg && S.def.cuentas && S.cuentas.length && !S.inicioFijado){ S.inicioFijado = true; store.setCfg({...S.cfg, inicio:inicioDerivado()}).catch(e => console.warn(e)); }
 }
@@ -2796,7 +2796,7 @@ const vacia = f => !f.cfg && Object.keys(COPIA).every(col => !Object.keys(f[col]
 function fusionar(B, L, R){
   const una = (b, l, r) => estable(l) === estable(b) ? r : l;
   const f = {cfg: una(B.cfg, L.cfg, R.cfg) || null};
-  for (const col of Object.keys(COPIA)){ f[col] = {}; for (const id of new Set([...Object.keys(B[col]), ...Object.keys(L[col]), ...Object.keys(R[col])])){ const v = una(B[col][id], L[col][id], R[col][id]); if (v) f[col][id] = v; } }
+  for (const col of Object.keys(COPIA)){ f[col] = {}; for (const id of new Set([...Object.keys(B[col]), ...Object.keys(L[col]), ...Object.keys(R[col])])){ const v = col === 'mov' && id.startsWith('r-') && !B[col][id] && L[col][id] && R[col][id] ? R[col][id] : una(B[col][id], L[col][id], R[col][id]); if (v) f[col][id] = v; } }
   return f;
 }
 /* Deja este dispositivo igual que la foto f, escribiendo solo lo que cambia */
@@ -2810,12 +2810,16 @@ function aplicarFoto(f){
   return true;
 }
 
-let syncT = 0, syncPend = false, syncando = false, syncOtra = false;
+let syncT = 0, syncPend = false, syncando = false, syncOtra = false, syncProm = null, syncHecho = false;
+const conSync = () => S.mode === 'local' && !!S.sync?.token;
 function programarSync(ms = 1500){ if (S.mode !== 'local' || !S.sync?.token) return; syncPend = true; clearTimeout(syncT); syncT = setTimeout(sincronizar, ms); }
 function estadoSync(o){ if (!S.sync) return; Object.assign(S.sync, o); try { local.escribir('sync', S.sync); } catch {} schedule(); }
-async function sincronizar(){
-  if (S.mode !== 'local' || !S.sync?.token) return;
-  if (syncando){ syncOtra = true; return; }
+function sincronizar(){
+  if (S.mode !== 'local' || !S.sync?.token) return Promise.resolve();
+  if (syncando){ syncOtra = true; return syncProm; }
+  return (syncProm = sincronizarYa());
+}
+async function sincronizarYa(){
   syncando = true; syncPend = false; clearTimeout(syncT);
   try {
     for (let i = 0; i < 4; i++){
@@ -2832,7 +2836,7 @@ async function sincronizar(){
     }
     throw ghError('conflicto');
   } catch(e){ console.warn(e); estadoSync(e?.code === 'red' ? {estado:'sin-conexion', error:null} : {estado:'error', error:ghMsg(e)}); }
-  finally { syncando = false; if (syncOtra){ syncOtra = false; programarSync(300); } }
+  finally { syncando = false; if (!syncHecho){ syncHecho = true; after(); } if (syncOtra){ syncOtra = false; programarSync(300); } }
 }
 
 function hace(iso){
@@ -3034,7 +3038,7 @@ document.addEventListener('submit', e => {
     guardar(() => store.set('mov', id, doc), `Anotado: ${eur(p.importe)} en ${c.nombre}${p.fecha !== hoyISO() ? ' (' + fechaCorta(p.fecha) + ')' : ''}`, () => guardar(() => store.del('mov', id), 'Deshecho'));
   } else { S.quick = ''; sheetMov(null, {tipo:p.tipo, importe: p.importe > 0 ? p.importe : '', cat:p.cat, detalle:p.detalle, fecha:p.fecha}); }
 });
-document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible'){ schedule(); if (S.cfg) generarRecurrentes(); programarSync(300); } else if (syncPend) sincronizar(); });
+document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible'){ schedule(); (conSync() ? sincronizar() : Promise.resolve()).finally(() => { if (S.cfg) generarRecurrentes(); }); } else if (syncPend) sincronizar(); });
 window.addEventListener('online', () => programarSync(0));
 
 /* ===== Código de acceso ===== */
