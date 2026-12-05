@@ -67,6 +67,7 @@ html.verde{background:linear-gradient(var(--hero-1) 0 50%,var(--bg) 50% 100%)}
    En las pantallas verdes, el fondo de la página es verde y el contenido lleva su propio fondo claro */
 html.verde body{background:var(--hero-1)}
 html.verde #view{background:var(--bg);min-height:100vh}
+#view{align-content:start}
 /* En pantallas anchas (iPad), el fondo claro llega a los lados; en el iPhone no hace falta y estropea las transiciones */
 @media (min-width:561px){html.verde #view{box-shadow:0 0 0 100vw var(--bg);clip-path:inset(0 -100vw)}html[data-vt] #view{box-shadow:none;clip-path:none}}
 .topbar{display:none}
@@ -445,7 +446,9 @@ a.btn{text-decoration:none;color:inherit}
 .scrim{position:absolute;inset:0;background:var(--scrim)}
 .sheet{position:relative;width:100%;max-width:560px;max-height:calc(100% - 24px - env(safe-area-inset-top,0px));overflow-y:auto;overscroll-behavior:contain;background:var(--surface);border-radius:28px 28px 0 0;padding:0 max(18px,env(safe-area-inset-right,0px)) calc(22px + env(safe-area-inset-bottom,0px)) max(18px,env(safe-area-inset-left,0px));animation:up .22s ease-out}
 @keyframes up{from{transform:translateY(24px);opacity:.6}to{transform:none;opacity:1}}
-.sheet-head{position:sticky;top:0;z-index:3;background:var(--surface);display:flex;justify-content:space-between;align-items:center;gap:10px;padding:20px 0 12px}
+.sheet-head{position:sticky;top:0;z-index:3;background:var(--surface);display:flex;justify-content:space-between;align-items:center;gap:10px;padding:26px 0 12px}
+.sheet-grab{position:absolute;top:9px;left:50%;width:38px;height:5px;margin-left:-19px;border-radius:99px;background:var(--line)}
+.sheet.arrastra{animation:none;transition:none}
 .sheet-head h2{font-weight:800;font-size:21.5px;letter-spacing:-.025em}
 .iconbtn{flex:none;width:40px;height:40px;border-radius:50%;background:var(--surface-2);display:grid;place-items:center;font-size:20px;line-height:1;color:var(--ink)}
 .form{display:grid;gap:16px}
@@ -459,6 +462,8 @@ a.btn{text-decoration:none;color:inherit}
 .fld{display:grid;gap:6px;min-width:0}
 .fld>label,.fld>.lbl{font-size:11.5px;font-weight:700;color:var(--ink-2)}
 .fld>label i{font-style:normal;font-weight:500;color:var(--ink-3)}
+.form input[type=date],.form input[type=month]{min-height:calc(1.25em + 26px);line-height:1.25;display:block;text-align:left}
+.form input[type=date]::-webkit-date-and-time-value,.form input[type=month]::-webkit-date-and-time-value{text-align:left;min-height:1.25em}
 .form input:where(:not([type=checkbox]):not([type=radio])),.form select{width:100%;min-width:0;font:500 16px var(--f-body);padding:12px 14px;border-radius:14px;border:1px solid var(--line);background:var(--surface-2);color:var(--ink);appearance:none;-webkit-appearance:none}
 .form select{background-image:linear-gradient(45deg,transparent 50%,var(--ink-3) 50%),linear-gradient(135deg,var(--ink-3) 50%,transparent 50%);background-position:calc(100% - 18px) 50%,calc(100% - 13px) 50%;background-size:5px 5px;background-repeat:no-repeat;padding-right:32px}
 .form input:focus,.form select:focus{outline:2px solid var(--accent);outline-offset:0;border-color:transparent}
@@ -624,7 +629,7 @@ body.locked{overflow:hidden}
 <div id="sheet" class="sheet-wrap" hidden>
   <div class="scrim" data-act="close"></div>
   <section class="sheet" role="dialog" aria-modal="true" aria-labelledby="sheetTitle">
-    <div class="sheet-head"><h2 id="sheetTitle"></h2><button class="iconbtn" data-act="close" aria-label="Cerrar">×</button></div>
+    <div class="sheet-head"><span class="sheet-grab" aria-hidden="true"></span><h2 id="sheetTitle"></h2><button class="sr" data-act="close">Cerrar</button></div>
     <div id="sheetBody"></div>
   </section>
 </div>
@@ -1903,6 +1908,26 @@ function openSheet(title, html, mount){
   const w = $('#sheet'); w.hidden = false; document.body.classList.add('noscroll'); $('.sheet').scrollTop = 0;
   if (mount) mount($('#sheetBody'));
 }
+/* Cerrar deslizando hacia abajo: si la ventana está arriba del todo y arrastras hacia abajo, la ventana te sigue; al soltar, se cierra si la has bajado bastante o rápido */
+(function(){
+  const sh = $('.sheet'), scrim = $('#sheet .scrim'); let y0 = null, x0 = 0, dy = 0, t0 = 0, t1 = 0, activo = false, decidido = false;
+  const limpiar = () => { sh.classList.remove('arrastra'); sh.style.transform = ''; sh.style.transition = ''; scrim.style.opacity = ''; scrim.style.transition = ''; };
+  sh.addEventListener('touchstart', e => { if (e.touches.length !== 1 || e.target.closest('input[type=range]')) { y0 = null; return; } y0 = e.touches[0].clientY; x0 = e.touches[0].clientX; dy = 0; t0 = e.timeStamp; activo = false; decidido = false; }, {passive:true});
+  sh.addEventListener('touchmove', e => {
+    if (y0 == null) return; const d = e.touches[0].clientY - y0, dx = e.touches[0].clientX - x0;
+    if (!decidido){ if (Math.abs(d) < 6 && Math.abs(dx) < 6) return; decidido = true; activo = d > 0 && Math.abs(d) > Math.abs(dx) && sh.scrollTop <= 0; if (activo){ sh.classList.add('arrastra'); document.activeElement?.blur?.(); } }
+    if (!activo) return;
+    e.preventDefault(); if (Math.max(0, d) < dy - 2) t0 = e.timeStamp; dy = Math.max(0, d); t1 = e.timeStamp; sh.style.transform = `translateY(${dy}px)`; scrim.style.opacity = String(Math.max(0, 1 - dy/(sh.offsetHeight || 1)));
+  }, {passive:false});
+  const soltar = () => { if (y0 == null) return; y0 = null; if (!activo) return; activo = false;
+    const rapido = dy/Math.max(16, t1 - t0) > .55 && dy > 30;
+    if (dy > Math.min(130, sh.offsetHeight*.3) || rapido){
+      sh.style.transition = 'transform .2s ease-in'; sh.style.transform = 'translateY(100%)'; scrim.style.transition = 'opacity .2s'; scrim.style.opacity = '0';
+      setTimeout(() => { closeSheet(); limpiar(); }, 200);
+    } else { sh.style.transition = 'transform .28s cubic-bezier(.32,.72,0,1)'; sh.style.transform = ''; scrim.style.transition = 'opacity .28s'; scrim.style.opacity = ''; setTimeout(limpiar, 300); }
+  };
+  sh.addEventListener('touchend', soltar); sh.addEventListener('touchcancel', soltar);
+})();
 function closeSheet(){ S.sheetKind = null; $('#sheet').hidden = true; document.body.classList.remove('noscroll'); $('#sheetBody').innerHTML = ''; try { lastFocus?.focus?.({preventScroll:true}); } catch {} }
 function armar(btn, texto, fn){ btn.addEventListener('click', () => { if (btn.disabled) return; if (!btn.dataset.armed){ const t0 = btn.textContent; btn.dataset.armed = '1'; btn.textContent = texto; setTimeout(() => { if (btn.isConnected && btn.dataset.armed){ delete btn.dataset.armed; btn.textContent = t0; } }, 3500); return; } delete btn.dataset.armed; fn(); }); }
 function optsCuentas(conDeudas, filtro){
