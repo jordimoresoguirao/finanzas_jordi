@@ -508,6 +508,11 @@ a.btn{text-decoration:none;color:inherit}
 details.editbox{border-top:1px solid var(--line);padding-top:14px}
 details.editbox>summary{cursor:pointer;font-weight:700;color:var(--accent);margin-bottom:14px}
 .section-t{font-weight:800;font-size:16px;letter-spacing:-.015em}
+.cmpc{gap:14px}.cbars{display:grid;gap:10px}
+.cbar{display:grid;grid-template-columns:34px 1fr auto;align-items:center;gap:10px;font-size:13px;color:var(--ink-2)}
+.cbar .gbar{height:12px}.cbar.prev .gbar i{background:#B9C7BD}.cbar b{font-weight:800;color:var(--ink);font-variant-numeric:tabular-nums;min-width:84px;text-align:right}
+.cres{font-size:15px;font-weight:700;color:var(--ink)}.cres.neg{color:var(--neg)}.cres.pos{color:var(--pos)}
+.cmpc .section-t{font-size:14.5px;margin-bottom:2px}
 .crow{display:grid;grid-template-columns:minmax(0,1fr) auto 38px;gap:8px;align-items:center;padding:12px 0;border-bottom:1px solid var(--line)}
 .x-ph{width:38px}
 .x.on{background:var(--warn-soft);color:var(--neg)}
@@ -1672,6 +1677,29 @@ function vAnalisis(){
   const body = modo === 'futuro' ? vFuturo() : modo === 'ingresos' ? vAnaIngresos(ym, cur, hoy) : vAnaGastos(ym, cur, hoy);
   return vHdr({title:'Análisis', acts:btnOjo() + btnAjustes(), body:seg}) + banner() + mch + body;
 }
+/* Gasto de este mes hasta hoy frente al del mes pasado hasta el mismo día (sin STBY: va por su lado) */
+function comparaHastaHoy(hoy){
+  const cur = ymOf(hoy), prev = addMonths(cur, -1), d = Number(hoy.slice(8)), dp = Math.min(d, diasMes(prev)), first = primerMes();
+  if (!first || prev < first || prev < inicioApp()) return null;
+  const hasta = (ym, dd) => { const ini = `${ym}-01`, fin = `${ym}-${pad(dd)}`, r = {tot:0, dia:0, cat:{}};
+    for (const m of S.movs){ if (m.tipo !== 'gasto' || m.fecha < ini || m.fecha > fin || m.stby || m.cat === 'stby' || m.cat === 'stby-g') continue;
+      r.tot += m.importe; if (m.rec) continue; r.dia += m.importe; const k = m.cat || '_'; r.cat[k] = (r.cat[k] || 0) + m.importe; }
+    r.tot = r2(r.tot); r.dia = r2(r.dia); return r; };
+  const a = hasta(cur, d), b = hasta(prev, dp), cats = [...new Set([...Object.keys(a.cat), ...Object.keys(b.cat)])].map(id => ({id, a:r2(a.cat[id] || 0), b:r2(b.cat[id] || 0), dif:r2((a.cat[id] || 0) - (b.cat[id] || 0))}));
+  return {cur, prev, d, a, b, mas:cats.filter(x => x.dif >= 1).sort((x,y) => y.dif - x.dif).slice(0, 3), menos:cats.filter(x => x.dif <= -1).sort((x,y) => x.dif - y.dif).slice(0, 2)};
+}
+function vComparaHastaHoy(hoy){
+  const c = comparaHastaHoy(hoy); if (!c) return '';
+  const max = Math.max(c.a.dia, c.b.dia, 1), dif = r2(c.a.dia - c.b.dia), rel = c.b.dia > 0 ? dif/c.b.dia : 0;
+  const bar = (k, v, cls) => `<div class="cbar ${cls}"><span>${k}</span><span class="gbar"><i style="width:${(v/max*100).toFixed(1)}%"></i></span><b>${eur(v)}</b></div>`;
+  const fila = x => `<button class="row" data-act="cat-movs" data-id="${esc(x.id)}" data-ym="${c.cur}" data-t="gasto">${icoCat(x.id === '_' ? null : x.id)}<span class="r-main"><span class="r-t">${esc(x.id === '_' ? 'Sin categoría' : catNombre(x.id))}</span><span class="r-s">${eur(x.a)} frente a ${eur(x.b)}</span></span><span class="r-v ${x.dif > 0 ? 'neg' : 'pos'}">${eur(x.dif, {signo:true})}</span></button>`;
+  return `<section class="card cmpc"><div class="card-h"><h2>Frente a ${mesNombre(c.prev)}</h2><span class="pquedan">del 1 al ${c.d}</span></div>
+    <div class="cbars">${bar(cap(MESES_C[Number(c.cur.slice(5)) - 1]), c.a.dia, 'cur')}${bar(cap(MESES_C[Number(c.prev.slice(5)) - 1]), c.b.dia, 'prev')}</div>
+    <p class="cres ${Math.abs(dif) < 1 ? '' : dif > 0 ? 'neg' : 'pos'}">${Math.abs(dif) < 1 ? `En el día a día vas igual que el mes pasado.` : `En el día a día llevas ${eur(Math.abs(dif))} ${dif > 0 ? 'más' : 'menos'} que el ${c.d} de ${mesNombre(c.prev)}${c.b.dia > 0 ? ` (${dif > 0 ? '+' : '−'}${pct(Math.abs(rel))})` : ''}.`}</p>
+    <p class="muted">Sin contar los fijos (alquiler, préstamo, suscripciones…), que son iguales cada mes. Con ellos: ${eur(c.a.tot)} este mes y ${eur(c.b.tot)} en ${mesNombre(c.prev)}.</p>
+    ${c.mas.length ? `<div><h3 class="section-t">Gastas más en</h3><div class="rows">${c.mas.map(fila).join('')}</div></div>` : ''}
+    ${c.menos.length ? `<div><h3 class="section-t">Gastas menos en</h3><div class="rows">${c.menos.map(fila).join('')}</div></div>` : ''}</section>`;
+}
 function comparaMes(v, ym, campo){
   const pm = addMonths(ym, -1), first = primerMes(); if (!first || pm < first) return '';
   const pv = resumenMes(pm, S.movs, ctasMap())[campo]; if (!(pv > 0)) return '';
@@ -1702,7 +1730,7 @@ function sheetCatMovs(id, ym, tipo){
     ${l.length ? `<div class="rows">${l.map(m => movRow(m, {fecha:true, sinCat:true})).join('')}</div>` : `<p class="muted">Aún no hay nada en ${mesNombre(ym)}.</p>`}</div>`);
 }
 function vAnaGastos(ym, cur, hoy){
-  const r = resumenMes(ym, S.movs, ctasMap()), cmp = ym > cur ? `El mes que viene: de momento, lo que ya cuenta en ${mesNombre(ym)}` : comparaMes(r.gas, ym, 'gas');
+  const r = resumenMes(ym, S.movs, ctasMap()), ch = ym === cur ? comparaHastaHoy(hoy) : null, cmp = ym > cur ? `El mes que viene: de momento, lo que ya cuenta en ${mesNombre(ym)}` : ym === cur ? (ch ? `Hasta hoy · el ${ch.d} de ${mesNombre(ch.prev)} llevabas ${eur(ch.b.tot, {dec:0})}` : 'Hasta hoy') : comparaMes(r.gas, ym, 'gas');
   const hist = [], ini = inicioApp(); for (let k = 5; k >= 0; k--){ const m = addMonths(ym, -k); if (m >= ini) hist.push({m, v:resumenMes(m, S.movs, ctasMap()).gas}); }
   const mx = Math.max(1, ...hist.map(h => h.v)), slot = 300/6, bw = 26;
   const spark = `<svg class="spark" viewBox="0 0 300 46" preserveAspectRatio="none" aria-hidden="true">${hist.map((h, i) => { const hh = Math.max(h.v/mx*42, h.v > 0 ? 3 : 1.5); return `<rect class="${h.m === ym ? 'cur' : ''}" x="${((i + 6 - hist.length)*slot + (slot - bw)/2).toFixed(1)}" y="${(46 - hh).toFixed(1)}" width="${bw}" height="${hh.toFixed(1)}" rx="4"/>`; }).join('')}</svg>
@@ -1713,6 +1741,7 @@ function vAnaGastos(ym, cur, hoy){
   const fijos = S.movs.filter(m => m.tipo === 'gasto' && m.rec && mesDe(m) === ym).reduce((a,m) => a + m.importe, 0) + (ym >= cur ? porPagar(ym, hoy).items.filter(x => !x.sobre).reduce((a,x) => a + x.importe, 0) : 0);
   const rows = catRows(r, ym, 'gasto');
   return `<div class="total"><span class="kicker">Gastos de ${mesNombre(ym)}</span><b>${eur(r.gas)}</b>${cmp ? `<span class="muted">${cmp}</span>` : ''}</div>
+   ${ym === cur ? vComparaHastaHoy(hoy) : ''}
    <div class="grid4">
      <div class="mini"><span class="mini-h">Tendencia</span>${spark}<span class="s">Gastos de cada mes${hist.length < 6 ? ', desde que empezaste' : ''}</span></div>
      <button class="mini" data-act="sheet-cats"><span class="mini-h">Presupuestos ${ic('right', 18)}</span>${conP.length ? `<span class="v">${dentro} de ${conP.length}</span><span class="s">categorías dentro del límite</span>` : '<span class="v acc">Crear uno</span><span class="s">Pon un límite al mes a tus categorías</span>'}</button>
