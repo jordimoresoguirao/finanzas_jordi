@@ -145,7 +145,8 @@ b{font-weight:700}
 .hpie{display:flex;justify-content:space-between;align-items:baseline;flex-wrap:wrap;gap:4px 12px;margin-top:10px;font-size:13.5px;color:var(--hero-mute)}
 .hpie b{color:var(--hero-ink);font-weight:700;font-variant-numeric:tabular-nums}.hpie b.p{color:var(--hero-pos)}.hpie small{font-size:12px}
 .hnota{font-size:12px;color:var(--hero-mute);margin-top:6px}
-.hacc{display:grid;grid-template-columns:repeat(3,1fr);margin-top:18px}
+.hacc{display:grid;grid-template-columns:repeat(4,1fr);margin-top:18px}
+.invbox{display:grid;gap:10px;margin-top:10px}.ico.amigo{background:var(--accent-soft);color:var(--accent);font-size:13px}
 .hacc button{display:grid;justify-items:center;gap:6px;font-size:12px;font-weight:600;color:#DCE7DF;cursor:pointer}
 .hacc i{width:46px;height:46px;border-radius:50%;background:rgba(255,255,255,.14);display:grid;place-items:center;color:var(--hero-ink)}
 .hdr .tl{margin-top:16px}
@@ -851,7 +852,7 @@ const ORD = {banco:0, sobre:1, hucha:2, inversion:3, ahorro:3};
 const GRUPO_L = {sobre:'Con el sobre', fijo:'Fijo del banco', otro:'Aparte'};
 const IPC_DEF = 4.9, IPC_FUENTE = 'INE, septiembre de 2026';
 const HINT = {gasto:'Dinero que sale y no vuelve: súper, cenas, alquiler.', ingreso:'Dinero que entra: nómina, STBY, un bizum que te devuelven.', traspaso:'Mover dinero entre tus cuentas: ahorrar, sacar de una hucha o amortizar el préstamo.'};
-const COLS = {cuentas:'cuentas', mov:'movs', rec:'recs', plan:'plans', deudas:'deudas', obj:'objs', stby:'stby'};
+const COLS = {cuentas:'cuentas', mov:'movs', rec:'recs', plan:'plans', deudas:'deudas', obj:'objs', stby:'stby', ami:'amis'};
 const CATS_DEF = [
   {id:'super', nombre:'Supermercado', tipo:'gasto', grupo:'sobre', palabras:['super','súper','mercadona','lidl','bonpreu','bon preu','caprabo','carrefour','dia','aldi','consum','condis','ametller','fruta','verdura','compra','pan']},
   {id:'salidas', nombre:'Comer fuera y ocio', tipo:'gasto', grupo:'sobre', palabras:['cena','comida','bar','cerveza','cervezas','birra','birras','copas','copa','restaurante','glovo','uber eats','just eat','café','cafe','brunch','discoteca','fiesta','cine','concierto','tapas','vermut','menú','menu','pizza','burger']},
@@ -872,7 +873,7 @@ const CATS_DEF = [
 ];
 
 const S = {tab:'inicio', prevTab:'inicio', mes:null, q:'', ftipo:'', fcta:'', fcat:'', buscar:false, hero:null, ana:'gastos', sheetKind:null, hist:[], ipc:false, quick:'', recsOpen:false,
-  cfg:null, cuentas:[], movs:[], recs:[], plans:[], deudas:[], objs:[], stby:[], loaded:{}, def:{}, mode:'cargando', generado:false, generando:false, genOtra:false};
+  cfg:null, cuentas:[], movs:[], recs:[], plans:[], deudas:[], objs:[], stby:[], amis:[], loaded:{}, def:{}, mode:'cargando', generado:false, generando:false, genOtra:false};
 const CAPS = {db:null, dl:null};
 
 const $ = (s, r=document) => r.querySelector(s);
@@ -928,6 +929,7 @@ function normDoc(col, id, d){
   if (col==='cuentas') o.saldoBase = Number(o.saldoBase)||0;
   if (col==='deudas') for (const k of ['capital','cuota','tin','dia','original','comision']) o[k] = Number(o[k])||0;
   if (col==='obj'){ o.meta = Number(o.meta)||0; o.manual = Number(o.manual)||0; }
+  if (col==='mov' && o.inv) o.inv = o.inv.persona ? {persona:String(o.inv.persona), importe:Number(o.inv.importe)||0} : null;
   if (col==='rec') o.dia = Number(o.dia)||1;
   if (col==='plan') o.cuotas = Number(o.cuotas)||1;
   if (col==='stby'){ o.coste = Number(o.coste)||0; o.especie = Number(o.especie)||0; o.irpf = Number(o.irpf)||0; o.cobrar = Number(o.cobrar)||0; o.apartado = Number(o.apartado)||0; o.hucha = o.hucha || null; o.irpfOk = !!o.irpfOk; o.cobrado = !!o.cobrado; o.persona = String(o.persona || ''); if (!o.fecha) o.fecha = hoyISO(); }
@@ -1036,7 +1038,7 @@ function render(){
   try { html = (VIEWS[S.tab] || VIEWS.inicio)(); } catch(e){ console.error(e); html = `<div class="card"><h2>Algo ha fallado al dibujar esta pantalla</h2><p class="muted">${esc(e.message)}</p></div>`; }
   view.innerHTML = html;
   colorArriba(!!view.querySelector('.hdr'));
-  const tsel = S.tab === 'stby' ? 'patrimonio' : S.tab;
+  const tsel = S.tab === 'stby' || S.tab === 'amigos' ? 'patrimonio' : S.tab;
   document.querySelectorAll('.tab').forEach(b => { if (b.dataset.tab === tsel) b.setAttribute('aria-current','page'); else b.removeAttribute('aria-current'); });
   if (fid){ const el = document.getElementById(fid); if (el){ el.focus({preventScroll:true}); try { if (s0 != null) el.setSelectionRange(s0, s1); } catch {} } }
   const mc = view.querySelector('.mchips'); if (mc){ const on = mc.querySelector('[aria-pressed="true"]'); if (on){ mc.style.scrollBehavior = 'auto'; mc.scrollLeft = Math.max(0, on.offsetLeft - mc.clientWidth + on.offsetWidth + 40); mc.style.scrollBehavior = ''; } }
@@ -1088,12 +1090,28 @@ const IC = {
   calc:'<rect x="5" y="3" width="14" height="18" rx="3"/><rect x="8" y="6" width="8" height="3.5" rx="1"/><path d="M8.6 13h.01M12 13h.01M15.4 13h.01M8.6 16.6h.01M12 16.6h.01M15.4 16.6h.01"/>',
   target:'<circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="4.3"/><circle cx="12" cy="12" r=".9"/>',
   ffwd:'<path d="M4.5 6.5 11 12l-6.5 5.5zM12.5 6.5 19 12l-6.5 5.5z"/>',
+  users:'<circle cx="9" cy="8.5" r="3.2"/><path d="M3.5 19c.6-3.2 2.8-5 5.5-5s4.9 1.8 5.5 5"/><circle cx="16.6" cy="9.3" r="2.5"/><path d="M15.6 14.1c2.4-.3 4.4 1.2 5 4.4"/>',
   ring:'<circle cx="12" cy="12" r="8"/>',
 };
 const IC_W = {dots:3, calc:2.2, bus:2};
 const ic = (n, s = 22, w) => `<svg width="${s}" height="${s}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="${w || IC_W[n] || 1.8}" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${IC[n] || ''}</svg>`;
 const CAT_IC = {super:'cart', salidas:'fork', transporte:'bus', casa:'home', subs:'play', salud:'dumbbell', ropa:'shirt', viajes:'plane', regalos:'gift', 'stby-g':'ticket', stby:'ticket', deudas:'card', otros:'dots', nomina:'note', extra:'star', 'otros-ing':'arrowin'};
 function icoCat(catId, cls = ''){ const n = CAT_IC[catId]; if (n) return `<span class="ico c-${catId} ${cls}">${ic(n)}</span>`; const nm = catId ? catNombre(catId) : '?'; return `<span class="ico l ${cls}">${esc(nm.charAt(0).toUpperCase())}</span>`; }
+
+/* Amigos: una libreta de quién ha invitado a quién. No toca tus números: tus gastos siguen siendo todo lo que pagas */
+const claveAmigo = n => String(n || '').trim().toLowerCase();
+function apuntesAmigos(){
+  const l = [];
+  for (const m of S.movs) if (m.inv?.persona && (m.tipo === 'gasto' || m.tipo === 'ingreso')) l.push({persona:m.inv.persona.trim(), fecha:m.fecha, importe: m.tipo === 'gasto' ? m.inv.importe : -m.inv.importe, detalle:m.detalle || catNombre(m.cat), mov:m, tipo: m.tipo === 'gasto' ? 'le-invitaste' : 'te-devolvio', creado:m.creado || ''});
+  for (const a of S.amis) l.push({persona:a.persona.trim(), fecha:a.fecha, importe:a.importe, detalle:a.detalle || '', ami:a, tipo:a.tipo, creado:a.creado || ''});
+  return l.sort((a,b) => a.fecha < b.fecha ? 1 : a.fecha > b.fecha ? -1 : a.creado < b.creado ? 1 : -1);
+}
+function amigos(){
+  const per = {};
+  for (const x of apuntesAmigos()){ const k = claveAmigo(x.persona); (per[k] ||= {nombre:x.persona, saldo:0, apuntes:[]}); per[k].saldo += x.importe; per[k].apuntes.push(x); }
+  return Object.values(per).map(p => ({...p, saldo:r2(p.saldo), ultimo:p.apuntes[0]})).sort((a,b) => (Math.abs(b.saldo) > .005) - (Math.abs(a.saldo) > .005) || (b.ultimo.fecha > a.ultimo.fecha ? 1 : -1));
+}
+const amigoDe = n => amigos().find(p => claveAmigo(p.nombre) === claveAmigo(n));
 
 /* Cabeceras y piezas comunes */
 const banner = () => S.mode === 'memoria' ? `<p class="banner">Este navegador no deja guardar datos, quizá por la navegación privada. Lo que anotes se perderá al cerrar.</p>`
@@ -1133,6 +1151,7 @@ function movRow(m, o = {}){
   }
   if (o.fecha) sub += ' · ' + fechaDM(m.fecha);
   if (m.rec) sub += ' · fijo';
+  if (m.inv?.persona) sub += ` · ${m.tipo === 'gasto' ? 'invitaste a' : 'de'} ${m.inv.persona}`;
   if (m.mes && m.mes !== ymOf(m.fecha)) sub += ` · cuenta en ${mesNombre(m.mes)}`;
   return `<button class="row" data-act="edit-mov" data-id="${esc(m.id)}">${icon}<span class="r-main"><span class="r-t">${esc(title)}</span><span class="r-s">${esc(sub)}</span></span><span class="r-v ${cls}">${amt}</span></button>`;
 }
@@ -1249,7 +1268,7 @@ function vHdrInicio(hoy){
     cuerpo = `<div class="hsal"><div class="k">${over ? 'Este mes te faltarán' : `Te sobrará en ${mesNombre(ym)}`}</div><div class="big">${eur(Math.abs(M.sobra))}</div>
       <div class="sub">${M.pend > 0 ? `Después de pagar los ${eur(M.pend, {dec:0})} que faltan` : 'Ya has pagado todo lo de este mes'}</div></div>`;
   }
-  const acc = `<div class="hacc">${haySobre ? `<button data-act="adelanto"><i>${ic('ffwd', 20, 1.9)}</i>Adelantar</button>` : ''}<button data-act="new-tras"><i>${ic('arrows', 21, 1.9)}</i>Traspaso</button><button data-act="stby"><i>${ic('ticket', 21, 1.9)}</i>STBY</button></div>`;
+  const acc = `<div class="hacc">${haySobre ? `<button data-act="adelanto"><i>${ic('ffwd', 20, 1.9)}</i>Adelantar</button>` : ''}<button data-act="new-tras"><i>${ic('arrows', 21, 1.9)}</i>Traspaso</button><button data-act="stby"><i>${ic('ticket', 21, 1.9)}</i>STBY</button><button data-act="amigos"><i>${ic('users', 22, 1.9)}</i>Amigos</button></div>`;
   return vHdr({title:`${saludo()}, ${esc(S.cfg.nombre)}`, sub:fechaLarga(hoy), greet:true, acts:btnOjo() + btnAjustes(), cls:over ? 'is-over' : '', body:seg + cuerpo + acc});
 }
 /* El día 1 de cada mes (Trade Republic paga ese día los intereses del mes anterior), la app pregunta cuánto tienes de verdad
@@ -1871,6 +1890,55 @@ const retStby = t => r2((t.especie || 0) * (t.irpf || 0) / 100);
 const costeStby = t => r2(t.coste + retStby(t));
 const stbyNomina = () => { const v = irpfPendienteTotal(); return v > 0 ? ` Puede que venga con hasta ${eur(v)} menos por el IRPF del STBY que tienes pendiente.` : ''; };
 const stbyResumenTxt = () => { const p = stbyPend(), v = p.reduce((a,t) => a + t.cobrar, 0); return p.length ? `${p.length} sin cobrar · te deben ${eur(v)}` : (S.stby.length ? 'Todo cobrado' : 'Billetes que sacas a otros'); };
+const saldoTxt = (p, corto) => p.saldo > .005 ? `${corto ? '' : `${esc(p.nombre)} `}te debe ${eur(p.saldo)}` : p.saldo < -.005 ? `${corto ? 'Le debes' : `Le debes a ${esc(p.nombre)}`} ${eur(-p.saldo)}` : 'En paz';
+const TIPO_AMI = {'le-invitaste':'Le invitaste', 'te-devolvio':'Te devolvió', 'invita':'Te invitó', 'devuelves':'Le devolviste', 'paz':'Quedasteis en paz'};
+const iniAmigo = n => esc(String(n).trim().split(/\s+/).slice(0, 2).map(w => w[0] || '').join('').toUpperCase());
+function vAmigos(){
+  if (!S.cfg) return vSinCfg('Amigos');
+  const ps = amigos(), debe = r2(ps.reduce((a,p) => a + Math.max(p.saldo, 0), 0)), debes = r2(ps.reduce((a,p) => a + Math.max(-p.saldo, 0), 0));
+  const nd = ps.filter(p => p.saldo > .005).length, nds = ps.filter(p => p.saldo < -.005).length;
+  const tile = (k, v, sub, cls = '') => `<div class="tile"><p class="t-k">${k}</p><p class="t-v ${cls}">${v}</p><p class="t-s">${sub}</p></div>`;
+  return vTop('Amigos', {back:true, sub:'Quién ha invitado a quién'}) + banner()
+   + `<div class="tiles">${tile('Te deben', eur(debe), nd ? `${nd} ${nd === 1 ? 'persona' : 'personas'}` : 'Nadie', debe > 0 ? 'pos' : '')}${tile('Debes', eur(debes), nds ? `a ${nds} ${nds === 1 ? 'persona' : 'personas'}` : 'A nadie', debes > 0 ? 'neg' : '')}</div>
+   <button class="btn primary wide" data-act="ami-invito">${ic('plus', 18, 2.4)} Alguien me ha invitado</button>
+   <section class="card"><h2>Personas</h2>${ps.length ? `<div class="rows">${ps.map(p => `<button class="row" data-act="ami-ver" data-n="${esc(p.nombre)}"><span class="ico l amigo">${iniAmigo(p.nombre)}</span><span class="r-main"><span class="r-t">${esc(p.nombre)}</span><span class="r-s">${TIPO_AMI[p.ultimo.tipo]}${p.ultimo.detalle ? `: ${esc(p.ultimo.detalle)}` : ''} · ${fechaDM(p.ultimo.fecha)}</span></span><span class="r-v ${p.saldo > .005 ? 'pos' : p.saldo < -.005 ? 'neg' : 'muted'}">${p.saldo > .005 ? eur(p.saldo) : p.saldo < -.005 ? eur(p.saldo) : 'En paz'}</span><span class="chev">${ic('right', 20)}</span></button>`).join('')}</div>`
+     : `<div class="empty">${ic('users', 40, 1.6)}<p>Aún no hay nadie</p><p class="muted">Cuando invites a alguien, marca «Invité a alguien» en el gasto. Si te invitan a ti, toca el botón de arriba.</p></div>`}</section>
+   <p class="note" style="text-align:center">Es solo para acordarte. No cuenta en Patrimonio ni cambia tus números: tus gastos son todo lo que pagas.</p>`;
+}
+/* Ficha de una persona: el saldo, el historial y qué ha pasado */
+function sheetAmigo(nombre){
+  const p = amigoDe(nombre); if (!p) return;
+  const fila = x => `<div class="hrow"${x.mov ? ` role="button" data-act="edit-mov" data-id="${esc(x.mov.id)}"` : ''}><span class="lrow-main"><span class="lrow-t">${TIPO_AMI[x.tipo]}${x.detalle ? ` · ${esc(x.detalle)}` : ''}</span><span class="lrow-s">${fechaDM(x.fecha)}${x.mov ? ' · desde tus movimientos' : ''}</span></span><span class="lrow-v ${x.importe > 0 ? 'pos' : 'neg'}">${eur(x.importe, {signo:true})}${x.ami ? `<button type="button" class="x" data-borra-ami="${esc(x.ami.id)}" aria-label="Borrar">×</button>` : ''}</span></div>`;
+  openSheet(p.nombre, `<div class="form"><div class="total" style="padding:0"><b class="${p.saldo > .005 ? 'pos' : p.saldo < -.005 ? 'neg' : ''}">${p.saldo > .005 ? eur(p.saldo) : p.saldo < -.005 ? eur(-p.saldo) : '0,00 €'}</b><span class="muted">${p.saldo > .005 ? `Te debe ${esc(p.nombre)}` : p.saldo < -.005 ? `Le debes a ${esc(p.nombre)}` : 'Estáis en paz'}</span></div>
+    <div class="recbtns"><button class="btn primary" data-act="ami-invito" data-n="${esc(p.nombre)}">Me ha invitado</button>${p.saldo > .005 ? `<button class="btn ghost" data-act="ami-devuelve" data-n="${esc(p.nombre)}">Me ha devuelto dinero</button>` : ''}${Math.abs(p.saldo) > .005 ? `<button class="btn ghost" data-act="ami-paz" data-n="${esc(p.nombre)}">Quedar en paz</button>` : ''}</div>
+    <div class="fld"><span class="lbl">Historial</span><div class="hlist">${p.apuntes.map(fila).join('')}</div></div>
+    <p class="note">Los apuntes que vienen de tus movimientos se cambian tocándolos. Si le invitas, márcalo en el gasto con «Invité a alguien».</p></div>`, root => {
+    root.addEventListener('click', ev => { const b = ev.target.closest('[data-borra-ami]'); if (!b) return; ev.stopPropagation(); ev.preventDefault();
+      if (!b.dataset.armed){ b.dataset.armed = '1'; b.textContent = '¿Borrar?'; return; }
+      const id = b.dataset.borraAmi; closeSheet(); guardar(() => store.del('ami', id), 'Apunte borrado'); });
+  });
+}
+/* «Me ha invitado»: no es un gasto tuyo, solo baja lo que te debe (o sube lo que le debes) */
+function sheetInvitado(nombre){
+  openSheet('Me ha invitado', `<form id="fAmi" class="form" novalidate>
+    <p class="hint" style="margin:0">No se apunta como gasto: solo queda en la libreta, para que sepas que esta vez pagó otro.</p>
+    <div class="fld"><label for="aNom">Quién</label><div class="chips">${amigos().slice(0, 6).map(a => `<button type="button" class="chip" data-amigo="${esc(a.nombre)}" aria-pressed="${claveAmigo(a.nombre) === claveAmigo(nombre)}">${esc(a.nombre)}</button>`).join('')}</div><input id="aNom" autocomplete="off" placeholder="Nombre" value="${esc(nombre || '')}"></div>
+    <div class="grid2"><div class="fld"><label for="aImp">Tu parte, más o menos</label><div class="amount sm"><input id="aImp" inputmode="decimal" placeholder="0"><span>€</span></div></div><div class="fld"><label for="aFec">Cuándo</label><input id="aFec" type="date" value="${hoyISO()}" max="${hoyISO()}"></div></div>
+    <div class="fld"><label for="aDet">Qué era <i>(opcional)</i></label><input id="aDet" autocomplete="off" placeholder="Ej: cena, cervezas"></div>
+    <p class="note" id="aNota"></p>
+    ${actions(false, 'Apuntar')}</form>`, root => {
+    const q = x => root.querySelector(x);
+    const nota = () => { const n = q('#aNom').value.trim(), a = n ? amigoDe(n) : null, v = parseImporte(q('#aImp').value) || 0, d = r2((a?.saldo || 0) - v);
+      q('#aNota').textContent = n && v > 0 ? (d > .005 ? `${n} te seguirá debiendo ${eur(d)}.` : d < -.005 ? `Le deberás ${eur(-d)} a ${n}.` : `Quedaréis en paz con ${n}.`) : '';
+      root.querySelectorAll('[data-amigo]').forEach(b => b.setAttribute('aria-pressed', String(claveAmigo(b.dataset.amigo) === claveAmigo(n)))); };
+    root.addEventListener('click', e => { const b = e.target.closest('[data-amigo]'); if (b){ q('#aNom').value = b.dataset.amigo; nota(); } });
+    root.addEventListener('input', nota); nota();
+    if (!nombre) setTimeout(() => q('#aNom')?.focus(), 80); else setTimeout(() => q('#aImp')?.focus(), 80);
+    q('#fAmi').addEventListener('submit', e => { e.preventDefault(); const err = q('.err'), n = q('#aNom').value.trim(), v = parseImporte(q('#aImp').value), f = q('#aFec').value || hoyISO();
+      if (!n){ err.textContent = 'Escribe quién te ha invitado.'; return; } if (!(v > 0)){ err.textContent = 'Escribe tu parte, aunque sea aproximada.'; return; }
+      const det = q('#aDet').value.trim(); closeSheet(); guardar(() => store.set('ami', uid('a'), {persona:n, fecha:f, importe:-r2(v), tipo:'invita', detalle:det, creado:new Date().toISOString()}), `Apuntado: te invitó ${n}`); });
+  });
+}
 function vStby(){
   if (!S.cfg) return vSinCfg('STBY');
   const cur = ymOf(hoyISO());
@@ -1899,7 +1967,7 @@ function vStby(){
    ${meses.length ? `<section class="card"><div style="display:grid;gap:4px"><h2>IRPF que te han quitado</h2><p class="muted">Por la nómina en la que venía, según lo que marcaste al cobrarla.</p></div><div>${meses.map(ym => `<div class="lrow"><span class="lrow-main"><span class="lrow-t">Nómina de ${mesNombre(ym)}</span><span class="lrow-s">${nb(nom[ym].n)}</span></span><span class="lrow-v neg">${eur(-nom[ym].v)}</span></div>`).join('')}</div></section>` : ''}
    ${cob.length ? `<details class="card"><summary><span class="sumt"><b>Cobrados</b><small>${nb(cob.length)}</small></span><span class="chev" aria-hidden="true">›</span></summary><div class="mlist">${cob.slice(0, 40).map(row).join('')}</div></details>` : ''}`;
 }
-const VIEWS = {inicio:vInicio, resumen:vInicio, movimientos:vMovimientos, patrimonio:vPatrimonio, analisis:vAnalisis, proyeccion:vAnalisis, ajustes:vAjustes, mas:vAjustes, stby:vStby};
+const VIEWS = {amigos:vAmigos, inicio:vInicio, resumen:vInicio, movimientos:vMovimientos, patrimonio:vPatrimonio, analisis:vAnalisis, proyeccion:vAnalisis, ajustes:vAjustes, mas:vAjustes, stby:vStby};
 
 /* ===== Hojas ===== */
 let lastFocus = null;
@@ -1952,6 +2020,11 @@ function sheetMov(m, pre = {}){
     <div class="fld" id="mCatWrap"><span class="lbl">Categoría</span><div class="chips" id="mCats"></div></div>
     <div class="fld" id="mCtaWrap"><label for="mCuenta">Cuenta</label><select id="mCuenta">${optsCuentas()}</select>${S.cuentas.some(c => c.tipo === 'hucha') ? '<span class="note" id="mCtaNote">¿Lo pagas con dinero de una hucha? Elígela aquí y no hace falta anotar el traspaso.</span>' : ''}</div>
     <div class="grid2" id="mTrasWrap"><div class="fld"><label for="mDesde">Desde</label><select id="mDesde">${optsCuentas()}</select></div><div class="fld"><label for="mHacia">Hacia</label><select id="mHacia">${optsCuentas(true)}</select></div><p class="note full" id="mTrasNote"></p></div>
+    <div class="fld" id="mInvW"><label class="check"><input type="checkbox" id="mInv" ${v('inv') ? 'checked' : ''}><span id="mInvL"></span></label>
+      <div id="mInvB" class="invbox" ${v('inv') ? '' : 'hidden'}><div class="chips" id="mInvP">${amigos().slice(0, 6).map(a => `<button type="button" class="chip" data-amigo="${esc(a.nombre)}">${esc(a.nombre)}</button>`).join('')}</div>
+        <div class="grid2"><div class="fld"><label for="mInvN">Quién</label><input id="mInvN" autocomplete="off" placeholder="Nombre" value="${esc(v('inv')?.persona || '')}"></div>
+        <div class="fld"><label for="mInvI" id="mInvIL"></label><div class="amount sm"><input id="mInvI" inputmode="decimal" placeholder="0" value="${v('inv') ? fmtIn(v('inv').importe) : ''}"><span>€</span></div></div></div>
+        <p class="note" id="mInvNota"></p></div></div>
     <div class="fld"><label for="mDetalle">Detalle <i>(opcional)</i></label><input id="mDetalle" autocomplete="off" placeholder="Ej: compra del finde" value="${esc(v('detalle'))}"></div>
     <div class="fld"><label for="mFecha">Fecha</label><input type="date" id="mFecha" value="${esc(v('fecha', hoyISO()))}"></div>
     <div class="fld" id="mMesW"><span class="lbl">Cuenta en el mes de</span><div class="seg" id="mMes" role="group" aria-label="Mes en que cuenta"><button type="button" data-o="-1"></button><button type="button" data-o="0"></button><button type="button" data-o="1"></button></div><span class="note">Si es la nómina del mes siguiente, o la del anterior, elige ese mes: contará en sus números.</span></div>
@@ -1988,7 +2061,22 @@ function sheetMov(m, pre = {}){
       const cats = cfg.categorias.filter(c => c.tipo === st.tipo && (!c.oculta || c.id === st.cat)); if (!cats.some(c => c.id === st.cat)) st.cat = null;
       q('#mCats').innerHTML = cats.map(c => `<button type="button" class="chip" data-cat="${esc(c.id)}" aria-pressed="${c.id === st.cat}">${esc(c.nombre)}</button>`).join('');
       if (!st.ctaTocada) setSel(selC, defCta());
+      syncInv();
     };
+    /* Amigos: en un gasto, «Invité a…» (la mitad por defecto); en un ingreso, «Me lo devuelve…» (todo por defecto) */
+    st.invTocado = !!v('inv');
+    const syncInv = () => { const gas = st.tipo === 'gasto', w = q('#mInvW'); w.hidden = !(gas || st.tipo === 'ingreso'); if (w.hidden) return;
+      q('#mInvL').textContent = gas ? 'Invité a alguien' : 'Me lo devuelve un amigo'; q('#mInvIL').textContent = gas ? 'Su parte' : 'Te devuelve';
+      q('#mInvB').hidden = !q('#mInv').checked;
+      if (!st.invTocado){ const imp = parseImporte(q('#mImporte').value); q('#mInvI').value = imp > 0 ? fmtIn(r2(gas ? imp/2 : imp)) : ''; }
+      const n = q('#mInvN').value.trim(), a = n ? amigoDe(n) : null, iv = parseImporte(q('#mInvI').value) || 0, antes = a ? a.saldo - (m?.inv && claveAmigo(m.inv.persona) === claveAmigo(n) ? (m.tipo === 'gasto' ? m.inv.importe : -m.inv.importe) : 0) : 0, despues = r2(antes + (gas ? iv : -iv));
+      q('#mInvNota').textContent = n && iv > 0 ? `${despues > .005 ? `${n} te deberá ${eur(despues)}` : despues < -.005 ? `Le deberás ${eur(-despues)} a ${n}` : `Quedaréis en paz con ${n}`}. No cambia tus números: el gasto cuenta entero.` : 'Solo para acordarte de quién ha invitado a quién. El gasto cuenta entero en tus números.';
+      q('#mInvP').querySelectorAll('[data-amigo]').forEach(b => b.setAttribute('aria-pressed', String(claveAmigo(b.dataset.amigo) === claveAmigo(n)))); };
+    q('#mInv').addEventListener('change', syncInv);
+    q('#mImporte').addEventListener('input', syncInv);
+    q('#mInvI').addEventListener('input', () => { st.invTocado = true; syncInv(); });
+    q('#mInvN').addEventListener('input', syncInv);
+    q('#mInvP').addEventListener('click', e => { const b = e.target.closest('[data-amigo]'); if (b){ q('#mInvN').value = b.dataset.amigo; syncInv(); } });
     q('.seg').addEventListener('click', e => { const b = e.target.closest('button'); if (b){ st.tipo = b.dataset.t; sync(); } });
     q('#mCats').addEventListener('click', e => { const b = e.target.closest('[data-cat]'); if (b){ st.cat = b.dataset.cat; sync(); } });
     selC.addEventListener('change', () => st.ctaTocada = true); selD.addEventListener('change', nota); selH.addEventListener('change', nota);
@@ -2005,6 +2093,10 @@ function sheetMov(m, pre = {}){
       const doc = {fecha, tipo:st.tipo, importe:r2(val), detalle:q('#mDetalle').value.trim(), cat:null, cuenta:null, desde:null, hacia:null, rec:m?.rec || null, mes: st.tipo === 'ingreso' && st.off ? addMonths(ymOf(fecha), st.off) : null, creado:m?.creado || new Date().toISOString()};
       if (st.tipo === 'traspaso'){ if (!selD.value || !selH.value || selD.value === selH.value){ err.textContent = 'Elige de qué cuenta sale y a cuál va.'; return; } doc.desde = selD.value; doc.hacia = selH.value; }
       else { if (!st.cat){ err.textContent = 'Elige una categoría.'; return; } doc.cat = st.cat; doc.cuenta = selC.value || null; }
+      if (st.tipo !== 'traspaso' && q('#mInv').checked){ const n = q('#mInvN').value.trim(), iv = parseImporte(q('#mInvI').value);
+        if (!n){ err.textContent = 'Escribe a quién.'; q('#mInvN').focus(); return; } if (!(iv > 0)){ err.textContent = st.tipo === 'gasto' ? 'Escribe su parte.' : 'Escribe cuánto te devuelve.'; return; }
+        doc.inv = {persona:n, importe:r2(iv)}; }
+      else doc.inv = null;
       const id = m?.id || uid('m'), repite = q('#mRepite')?.checked;
       closeSheet();
       const ok = await guardar(() => store.set('mov', id, doc), edit ? 'Cambios guardados' : `Anotado: ${eur(val)}${doc.cat ? ` en ${catNombre(doc.cat)}` : ''}`, edit ? null : () => guardar(() => store.del('mov', id), 'Deshecho'));
@@ -2735,7 +2827,7 @@ function sheetSetup(){
 }
 
 /* ===== Importar una copia (la de claude.ai u otra de esta app) ===== */
-const COPIA = {cuentas:'cuentas', mov:'movimientos', rec:'fijos', plan:'planificados', deudas:'prestamos', obj:'objetivos', stby:'stby'};
+const COPIA = {cuentas:'cuentas', mov:'movimientos', rec:'fijos', plan:'planificados', deudas:'prestamos', obj:'objetivos', stby:'stby', ami:'amigos'};
 async function leerCopia(inp){
   const f = inp.files?.[0]; if (!f) return;
   let d = null; try { d = JSON.parse(await f.text()); } catch {}
@@ -2811,7 +2903,7 @@ async function ghEscribir(d, sha){
 }
 
 /* Foto de los datos {cfg, cuentas:{id:doc}, mov:{…}…}, ya normalizada, para comparar documento a documento */
-function copiaDatos(){ return {app:'Contabilidad Jordi', exportado:new Date().toISOString(), config:S.cfg, cuentas:S.cuentas, movimientos:S.movs, fijos:S.recs, planificados:S.plans, prestamos:S.deudas, objetivos:S.objs, stby:S.stby}; }
+function copiaDatos(){ return {app:'Contabilidad Jordi', exportado:new Date().toISOString(), config:S.cfg, cuentas:S.cuentas, movimientos:S.movs, fijos:S.recs, planificados:S.plans, prestamos:S.deudas, objetivos:S.objs, stby:S.stby, amigos:S.amis}; }
 function foto(d){
   const f = {cfg: d?.config && typeof d.config === 'object' ? normCfg(d.config) : null};
   for (const [col, k] of Object.entries(COPIA)) f[col] = Object.fromEntries((Array.isArray(d?.[k]) ? d[k] : []).filter(x => x && x.id).map(x => [String(x.id), normDoc(col, String(x.id), x)]));
@@ -3012,7 +3104,10 @@ const ACT = {
   close: () => closeSheet(),
   'new-mov': () => S.cfg ? sheetMov() : sheetSetup(),
   'edit-mov': b => { const m = S.movs.find(x => x.id === b.dataset.id); if (!m) return; const t = m.stby && S.stby.find(x => x.id === m.stby); if (t) sheetStby(t); else if (m.adelanto) sheetAdelanto(m); else if (m.arrastre) sheetArrastre(m); else sheetMov(m); },
-  stby: () => ir('stby', true),
+  stby: () => ir('stby', true), amigos: () => ir('amigos', true),
+  'ami-ver': b => sheetAmigo(b.dataset.n), 'ami-invito': b => sheetInvitado(b.dataset.n || ''),
+  'ami-devuelve': b => { const p = amigoDe(b.dataset.n); if (!p) return; sheetMov(null, {tipo:'ingreso', cat:'otros-ing', importe:p.saldo > 0 ? p.saldo : '', detalle:`Me devuelve ${p.nombre}`, inv:{persona:p.nombre, importe:p.saldo > 0 ? p.saldo : 0}}); },
+  'ami-paz': b => { const p = amigoDe(b.dataset.n); if (!p || Math.abs(p.saldo) < .005) return; closeSheet(); guardar(() => store.set('ami', uid('a'), {persona:p.nombre, fecha:hoyISO(), importe:-p.saldo, tipo:'paz', detalle:'', creado:new Date().toISOString()}), `En paz con ${p.nombre}`); },
   'new-stby': () => S.cfg ? sheetStby() : sheetSetup(),
   'edit-stby': b => { const t = S.stby.find(x => x.id === b.dataset.id); if (t) sheetStby(t); },
   'inicio-app': () => sheetInicio(),
