@@ -2907,6 +2907,8 @@ function copiaDatos(){ return {app:'Contabilidad Jordi', exportado:new Date().to
 function foto(d){
   const f = {cfg: d?.config && typeof d.config === 'object' ? normCfg(d.config) : null};
   for (const [col, k] of Object.entries(COPIA)) f[col] = Object.fromEntries((Array.isArray(d?.[k]) ? d[k] : []).filter(x => x && x.id).map(x => [String(x.id), normDoc(col, String(x.id), x)]));
+  /* Listas que faltan del todo en el archivo (lo guardó una versión anterior de la app que aún no las conocía) */
+  Object.defineProperty(f, 'falta', {value: new Set(d ? Object.keys(COPIA).filter(col => !Array.isArray(d[COPIA[col]])) : []), enumerable:false});
   return f;
 }
 function aCopia(f){ const d = {app:'Contabilidad Jordi', exportado:new Date().toISOString(), config:f.cfg}; for (const [col, k] of Object.entries(COPIA)){ d[k] = Object.values(f[col]); if (col === 'mov') d[k].sort(ordenMovs); } return d; }
@@ -2916,6 +2918,8 @@ const vacia = f => !f.cfg && Object.keys(COPIA).every(col => !Object.keys(f[col]
 function fusionar(B, L, R){
   const una = (b, l, r) => estable(l) === estable(b) ? r : l;
   const f = {cfg: una(B.cfg, L.cfg, R.cfg) || null};
+  /* Si GitHub no trae una lista entera (la guardó una versión anterior que no la conocía), no se toma como borrada: se queda la de aquí */
+  const falta = R.falta; R = {...R}; for (const col of Object.keys(COPIA)) if (falta?.has?.(col) || !R[col]) R[col] = L[col];
   for (const col of Object.keys(COPIA)){ f[col] = {}; for (const id of new Set([...Object.keys(B[col]), ...Object.keys(L[col]), ...Object.keys(R[col])])){ const v = col === 'mov' && id.startsWith('r-') && !B[col][id] && L[col][id] && R[col][id] ? R[col][id] : una(B[col][id], L[col][id], R[col][id]); if (v) f[col][id] = v; } }
   return f;
 }
