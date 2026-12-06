@@ -508,6 +508,8 @@ a.btn{text-decoration:none;color:inherit}
 details.editbox{border-top:1px solid var(--line);padding-top:14px}
 details.editbox>summary{cursor:pointer;font-weight:700;color:var(--accent);margin-bottom:14px}
 .section-t{font-weight:800;font-size:16px;letter-spacing:-.015em}
+.cmp-btn{justify-self:start;display:inline-flex;align-items:center;gap:7px;margin-top:10px;padding:8px 12px 8px 13px;border-radius:99px;background:var(--accent-soft);color:var(--accent);font-size:13px;font-weight:700}
+.cmp-btn svg:last-child{transition:transform .2s}.cmp-btn.on svg:last-child{transform:rotate(180deg)}
 .cmpc{gap:14px}.cbars{display:grid;gap:10px}
 .cbar{display:grid;grid-template-columns:34px 1fr auto;align-items:center;gap:10px;font-size:13px;color:var(--ink-2)}
 .cbar .gbar{height:12px}.cbar.prev .gbar i{background:#B9C7BD}.cbar b{font-weight:800;color:var(--ink);font-variant-numeric:tabular-nums;min-width:84px;text-align:right}
@@ -1730,7 +1732,7 @@ function sheetCatMovs(id, ym, tipo){
     ${l.length ? `<div class="rows">${l.map(m => movRow(m, {fecha:true, sinCat:true})).join('')}</div>` : `<p class="muted">Aún no hay nada en ${mesNombre(ym)}.</p>`}</div>`);
 }
 function vAnaGastos(ym, cur, hoy){
-  const r = resumenMes(ym, S.movs, ctasMap()), ch = ym === cur ? comparaHastaHoy(hoy) : null, cmp = ym > cur ? `El mes que viene: de momento, lo que ya cuenta en ${mesNombre(ym)}` : ym === cur ? (ch ? `Hasta hoy · el ${ch.d} de ${mesNombre(ch.prev)} llevabas ${eur(ch.b.tot, {dec:0})}` : 'Hasta hoy') : comparaMes(r.gas, ym, 'gas');
+  const r = resumenMes(ym, S.movs, ctasMap()), ch = ym === cur ? comparaHastaHoy(hoy) : null, cmp = ym > cur ? `El mes que viene: de momento, lo que ya cuenta en ${mesNombre(ym)}` : ym === cur ? 'Hasta hoy' : comparaMes(r.gas, ym, 'gas');
   const hist = [], ini = inicioApp(); for (let k = 5; k >= 0; k--){ const m = addMonths(ym, -k); if (m >= ini) hist.push({m, v:resumenMes(m, S.movs, ctasMap()).gas}); }
   const mx = Math.max(1, ...hist.map(h => h.v)), slot = 300/6, bw = 26;
   const spark = `<svg class="spark" viewBox="0 0 300 46" preserveAspectRatio="none" aria-hidden="true">${hist.map((h, i) => { const hh = Math.max(h.v/mx*42, h.v > 0 ? 3 : 1.5); return `<rect class="${h.m === ym ? 'cur' : ''}" x="${((i + 6 - hist.length)*slot + (slot - bw)/2).toFixed(1)}" y="${(46 - hh).toFixed(1)}" width="${bw}" height="${hh.toFixed(1)}" rx="4"/>`; }).join('')}</svg>
@@ -1740,8 +1742,8 @@ function vAnaGastos(ym, cur, hoy){
   const ring = `<svg class="ring" viewBox="0 0 54 54" aria-hidden="true"><circle class="t" cx="27" cy="27" r="22"/><circle class="v ${ahorro != null && ahorro < 0 ? 'neg' : ''}" cx="27" cy="27" r="22" stroke-dasharray="${(fr*C).toFixed(1)} ${C.toFixed(1)}" transform="rotate(-90 27 27)"/></svg>`;
   const fijos = S.movs.filter(m => m.tipo === 'gasto' && m.rec && mesDe(m) === ym).reduce((a,m) => a + m.importe, 0) + (ym >= cur ? porPagar(ym, hoy).items.filter(x => !x.sobre).reduce((a,x) => a + x.importe, 0) : 0);
   const rows = catRows(r, ym, 'gasto');
-  return `<div class="total"><span class="kicker">Gastos de ${mesNombre(ym)}</span><b>${eur(r.gas)}</b>${cmp ? `<span class="muted">${cmp}</span>` : ''}</div>
-   ${ym === cur ? vComparaHastaHoy(hoy) : ''}
+  return `<div class="total"><span class="kicker">Gastos de ${mesNombre(ym)}</span><b>${eur(r.gas)}</b>${cmp ? `<span class="muted">${cmp}</span>` : ''}${ch ? `<button class="cmp-btn ${S.cmp ? 'on' : ''}" data-act="cmp" aria-expanded="${!!S.cmp}">${ic('arrows', 17, 2)}Comparar con ${mesNombre(ch.prev)}${ic('down', 17, 2.2)}</button>` : ''}</div>
+   ${ch && S.cmp ? vComparaHastaHoy(hoy) : ''}
    <div class="grid4">
      <div class="mini"><span class="mini-h">Tendencia</span>${spark}<span class="s">Gastos de cada mes${hist.length < 6 ? ', desde que empezaste' : ''}</span></div>
      <button class="mini" data-act="sheet-cats"><span class="mini-h">Presupuestos ${ic('right', 18)}</span>${conP.length ? `<span class="v">${dentro} de ${conP.length}</span><span class="s">categorías dentro del límite</span>` : '<span class="v acc">Crear uno</span><span class="s">Pon un límite al mes a tus categorías</span>'}</button>
@@ -3024,12 +3026,13 @@ function slide(fn, kind){
   vt.ready.catch(() => {});
   vt.finished.finally(() => { if (root.dataset.vtId === id){ delete root.dataset.vt; delete root.dataset.vtId; } });
 }
-function ir(t, apilar){ if (t === S.tab && !apilar){ window.scrollTo({top:0, behavior:'smooth'}); return; } slide(() => { if (apilar){ if (S.tab !== t) S.hist.push(S.tab); } else S.hist = []; S.tab = t; S.buscar = false; window.scrollTo(0,0); render(); }, apilar ? 'push' : null); }
+function ir(t, apilar){ if (t === S.tab && !apilar){ window.scrollTo({top:0, behavior:'smooth'}); return; } slide(() => { if (apilar){ if (S.tab !== t) S.hist.push(S.tab); } else S.hist = []; if (S.tab !== t) S.cmp = false; S.tab = t; S.buscar = false; window.scrollTo(0,0); render(); }, apilar ? 'push' : null); }
 const ACT = {
   tab: b => ir(b.dataset.tab, false),
   ajustes: () => ir('ajustes', true),
   back: () => slide(() => { S.tab = S.hist.pop() || 'inicio'; S.buscar = false; window.scrollTo(0,0); render(); }, 'pop'),
   hero: b => { if ((S.hero || 'semana') === b.dataset.v) return; S.hero = b.dataset.v; render(); },
+  cmp: () => { S.cmp = !S.cmp; render(); },
   'ana-mes': b => { S.anaMes = S.anaMes === b.dataset.ym ? null : b.dataset.ym; render(); },
   ana: b => { if ((S.ana || 'gastos') === b.dataset.v) return; S.ana = b.dataset.v; render(); },
   setmes: b => { S.mes = b.dataset.v === ymOf(hoyISO()) ? null : b.dataset.v; render(); },
