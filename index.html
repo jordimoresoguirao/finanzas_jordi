@@ -1683,9 +1683,9 @@ function vAnalisis(){
 function comparaHastaHoy(hoy){
   const cur = ymOf(hoy), prev = addMonths(cur, -1), d = Number(hoy.slice(8)), dp = Math.min(d, diasMes(prev)), first = primerMes();
   if (!first || prev < first || prev < inicioApp()) return null;
-  const hasta = (ym, dd) => { const ini = `${ym}-01`, fin = `${ym}-${pad(dd)}`, r = {tot:0, dia:0, cat:{}};
+  const hasta = (ym, dd) => { const ini = `${ym}-01`, fin = `${ym}-${pad(dd)}`, r = {tot:0, dia:0, cat:{}, l:{}, f:{}};
     for (const m of S.movs){ if (m.tipo !== 'gasto' || m.fecha < ini || m.fecha > fin || m.stby || m.cat === 'stby' || m.cat === 'stby-g') continue;
-      r.tot += m.importe; if (m.rec) continue; r.dia += m.importe; const k = m.cat || '_'; r.cat[k] = (r.cat[k] || 0) + m.importe; }
+      r.tot += m.importe; const k = m.cat || '_'; if (m.rec){ (r.f[k] ||= []).push(m); continue; } r.dia += m.importe; r.cat[k] = (r.cat[k] || 0) + m.importe; (r.l[k] ||= []).push(m); }
     r.tot = r2(r.tot); r.dia = r2(r.dia); return r; };
   const a = hasta(cur, d), b = hasta(prev, dp), cats = [...new Set([...Object.keys(a.cat), ...Object.keys(b.cat)])].map(id => ({id, a:r2(a.cat[id] || 0), b:r2(b.cat[id] || 0), dif:r2((a.cat[id] || 0) - (b.cat[id] || 0))}));
   return {cur, prev, d, a, b, mas:cats.filter(x => x.dif >= 1).sort((x,y) => y.dif - x.dif).slice(0, 3), menos:cats.filter(x => x.dif <= -1).sort((x,y) => x.dif - y.dif).slice(0, 2)};
@@ -1694,13 +1694,22 @@ function vComparaHastaHoy(hoy){
   const c = comparaHastaHoy(hoy); if (!c) return '';
   const max = Math.max(c.a.dia, c.b.dia, 1), dif = r2(c.a.dia - c.b.dia), rel = c.b.dia > 0 ? dif/c.b.dia : 0;
   const bar = (k, v, cls) => `<div class="cbar ${cls}"><span>${k}</span><span class="gbar"><i style="width:${(v/max*100).toFixed(1)}%"></i></span><b>${eur(v)}</b></div>`;
-  const fila = x => `<button class="row" data-act="cat-movs" data-id="${esc(x.id)}" data-ym="${c.cur}" data-t="gasto">${icoCat(x.id === '_' ? null : x.id)}<span class="r-main"><span class="r-t">${esc(x.id === '_' ? 'Sin categoría' : catNombre(x.id))}</span><span class="r-s">${eur(x.a)} frente a ${eur(x.b)}</span></span><span class="r-v ${x.dif > 0 ? 'neg' : 'pos'}">${eur(x.dif, {signo:true})}</span></button>`;
+  const sub = x => { const l = (x.dif > 0 ? c.a : c.b).l[x.id] || [], otro = x.dif > 0 ? x.b : x.a;
+    return otro < .005 && l.length && l.length <= 2 ? `${x.dif > 0 ? 'Este mes' : `En ${mesNombre(c.prev)}`}: ${esc(l.map(m => m.detalle || catNombre(x.id)).join(', '))}` : `${eur(x.a)} este mes, ${eur(x.b)} en ${MESES_C[Number(c.prev.slice(5)) - 1]}`; };
+  const fila = x => `<button class="row" data-act="cmp-cat" data-id="${esc(x.id)}">${icoCat(x.id === '_' ? null : x.id)}<span class="r-main"><span class="r-t">${esc(x.id === '_' ? 'Sin categoría' : catNombre(x.id))}</span><span class="r-s">${sub(x)}</span></span><span class="r-v ${x.dif > 0 ? 'neg' : 'pos'}">${eur(x.dif, {signo:true})}</span></button>`;
   return `<section class="card cmpc"><div class="card-h"><h2>Frente a ${mesNombre(c.prev)}</h2><span class="pquedan">del 1 al ${c.d}</span></div>
     <div class="cbars">${bar(cap(MESES_C[Number(c.cur.slice(5)) - 1]), c.a.dia, 'cur')}${bar(cap(MESES_C[Number(c.prev.slice(5)) - 1]), c.b.dia, 'prev')}</div>
     <p class="cres ${Math.abs(dif) < 1 ? '' : dif > 0 ? 'neg' : 'pos'}">${Math.abs(dif) < 1 ? `En el día a día vas igual que el mes pasado.` : `En el día a día llevas ${eur(Math.abs(dif))} ${dif > 0 ? 'más' : 'menos'} que el ${c.d} de ${mesNombre(c.prev)}${c.b.dia > 0 ? ` (${dif > 0 ? '+' : '−'}${pct(Math.abs(rel))})` : ''}.`}</p>
     <p class="muted">Sin contar los fijos (alquiler, préstamo, suscripciones…), que son iguales cada mes. Con ellos: ${eur(c.a.tot)} este mes y ${eur(c.b.tot)} en ${mesNombre(c.prev)}.</p>
     ${c.mas.length ? `<div><h3 class="section-t">Gastas más en</h3><div class="rows">${c.mas.map(fila).join('')}</div></div>` : ''}
     ${c.menos.length ? `<div><h3 class="section-t">Gastas menos en</h3><div class="rows">${c.menos.map(fila).join('')}</div></div>` : ''}</section>`;
+}
+function sheetCmpCat(id){
+  const c = comparaHastaHoy(hoyISO()); if (!c) return; const nombre = id === '_' ? 'Sin categoría' : catNombre(id);
+  const lado = (ym, r) => { const l = (r.l[id] || []).slice().sort((a,b) => a.fecha < b.fecha ? 1 : -1), f = r.f[id] || [], t = r2(l.reduce((a,m) => a + m.importe, 0));
+    return `<div><div class="card-h"><h3 class="section-t">${cap(mesNombre(ym))}</h3><b>${eur(t)}</b></div>${l.length ? `<div class="rows">${l.map(m => movRow(m, {fecha:true, sinCat:true})).join('')}</div>` : `<p class="muted">Nada del 1 al ${c.d}.</p>`}
+      ${f.length ? `<p class="muted">No cuenta${f.length > 1 ? 'n' : ''} ${f.map(m => `${esc(m.detalle || nombre)} (${eur(m.importe)})`).join(', ')}, porque ${f.length > 1 ? 'son fijos' : 'es un fijo'}.</p>` : ''}</div>`; };
+  openSheet(`${nombre} · del 1 al ${c.d}`, `<div class="form">${lado(c.cur, c.a)}${lado(c.prev, c.b)}</div>`);
 }
 function comparaMes(v, ym, campo){
   const pm = addMonths(ym, -1), first = primerMes(); if (!first || pm < first) return '';
@@ -3033,6 +3042,7 @@ const ACT = {
   back: () => slide(() => { S.tab = S.hist.pop() || 'inicio'; S.buscar = false; window.scrollTo(0,0); render(); }, 'pop'),
   hero: b => { if ((S.hero || 'semana') === b.dataset.v) return; S.hero = b.dataset.v; render(); },
   cmp: () => { S.cmp = !S.cmp; render(); },
+  'cmp-cat': b => sheetCmpCat(b.dataset.id),
   'ana-mes': b => { S.anaMes = S.anaMes === b.dataset.ym ? null : b.dataset.ym; render(); },
   ana: b => { if ((S.ana || 'gastos') === b.dataset.v) return; S.ana = b.dataset.v; render(); },
   setmes: b => { S.mes = b.dataset.v === ymOf(hoyISO()) ? null : b.dataset.v; render(); },
