@@ -1165,7 +1165,7 @@ function porPagar(ym, hoy){
    lo que va a ahorro e inversión se cuenta aparte y el STBY va por su lado (su pantalla y su hucha).
    Es también el ahorro neto del mes en curso en Análisis → Futuro. */
 function realMes(ym){
-  const cm = ctasMap(), sb = S.cfg.sobre, R = {ing:0, gas:0, huchas:0, ahorro:0, hIn:0, hOut:0, hStby:0};
+  const cm = ctasMap(), sb = S.cfg.sobre, R = {ing:0, gas:0, huchas:0, ahorro:0, hIn:0, hOut:0, hStby:0, sacado:0, sacPool:0, devuelto:0, devPool:0}, sacadoDe = {};
   const esStby = m => !!m.stby || m.cat === 'stby' || m.cat === 'stby-g';
   const hucha = id => cm[id]?.tipo === 'hucha' && id !== sb.origen, ahorro = id => esAhorro(cm[id]);
   /* Del STBY solo cuenta recuperar de la hucha el IRPF que te quitaron en la nómina: compensa esa nómina más baja */
@@ -1174,19 +1174,29 @@ function realMes(ym){
     if (m.tipo === 'ingreso') R.ing += m.importe;
     else if (m.tipo === 'gasto'){ if (!hucha(m.cuenta)) R.gas += m.importe; }   /* lo que pagas desde una hucha ya contó al apartarlo */
     else if (m.tipo === 'traspaso'){
-      if (hucha(m.hacia) && !hucha(m.desde)){ R.huchas += m.importe; R.hIn += m.importe; } else if (hucha(m.desde) && !hucha(m.hacia)){ R.huchas -= m.importe; R.hOut += m.importe; if (String(m.id).startsWith('stby-i-')) R.hStby += m.importe; }
-      if (ahorro(m.hacia) && !ahorro(m.desde)) R.ahorro += m.importe; else if (ahorro(m.desde) && !ahorro(m.hacia)) R.ahorro -= m.importe;
+      /* Lo que sacas de tus ahorros (Trade Republic, MyInvestor…) no es dinero de la nómina: no cuenta como apartado en una hucha
+         y, si va al banco o a la tarjeta, entra en el mes como dinero de más. Si lo devuelves a mano el mismo mes, se descuenta */
+      const deAh = ahorro(m.desde) && !ahorro(m.hacia) && !String(m.hacia || '').startsWith('deuda:'), aAh = ahorro(m.hacia) && !ahorro(m.desde);
+      if (deAh){ R.sacado += m.importe; if (!hucha(m.hacia)) R.sacPool += m.importe; const n = cm[m.desde].nombre; sacadoDe[n] = (sacadoDe[n] || 0) + m.importe; }
+      else if (aAh && !m.rec){ R.devuelto += m.importe; if (!hucha(m.desde)) R.devPool += m.importe; }
+      if (!deAh && !aAh){
+        if (hucha(m.hacia) && !hucha(m.desde)){ R.huchas += m.importe; R.hIn += m.importe; } else if (hucha(m.desde) && !hucha(m.hacia)){ R.huchas -= m.importe; R.hOut += m.importe; if (String(m.id).startsWith('stby-i-')) R.hStby += m.importe; }
+      }
+      if (aAh) R.ahorro += m.importe; else if (ahorro(m.desde) && !ahorro(m.hacia)) R.ahorro -= m.importe;
     }
   }
   for (const k of Object.keys(R)) R[k] = r2(R[k]);
-  R.neto = r2(R.ing - R.gas - R.huchas);
+  R.deAhorro = r2(Math.max(0, R.sacPool - R.devPool));        /* lo que entra en el mes desde tus ahorros */
+  R.usado = r2(Math.max(0, R.sacado - R.devuelto));           /* lo que has sacado de tus ahorros y no has devuelto */
+  R.sacadoDe = Object.keys(sacadoDe);
+  R.neto = r2(R.ing + R.deAhorro - R.gas - R.huchas);
   return R;
 }
 function sobraMes(hoy){
   const ym = ymOf(hoy), cm = ctasMap(), sb = S.cfg.sobre, dc = deudasCtx(), fin = `${ym}-${pad(diasMes(ym))}`;
   const M = {ing:0, gas:0, huchas:0, ahorro:0, pendIng:0, pendFijos:0, pendHuchas:0, pendAhorro:0, sobre:0, plan:0};
   const hucha = id => cm[id]?.tipo === 'hucha' && id !== sb.origen, ahorro = id => esAhorro(cm[id]);
-  { const R = realMes(ym); M.ing = R.ing; M.gas = R.gas; M.huchas = R.huchas; M.ahorro = R.ahorro; }
+  { const R = realMes(ym); M.ing = R.ing; M.gas = R.gas; M.huchas = R.huchas; M.ahorro = r2(R.ahorro + R.usado); M.deAhorro = R.deAhorro; M.usado = R.usado; M.usadoDe = R.sacadoDe.join(' y '); }
   /* Lo que aún falta este mes: fijos que no se han anotado, la nómina variable si cuenta para este mes, el sobre y lo planificado */
   for (const rc of S.recs){
     if (rc.activo === false || !recActiva(rc, ym) || (rc.omitidos||[]).includes(ym)) continue;
@@ -1202,9 +1212,9 @@ function sobraMes(hoy){
   /* El sobre, como si lo gastaras entero: lo que queda de esta semana y las recargas que faltan del mes */
   if (sb.importe > 0 && sb.cuenta) M.sobre = Math.max(sobreSemana(hoy).queda, 0) + recargasEntre(hoy, fin, Number(sb.dia) || 0)*sb.importe - adelantosEntre(S.movs, hoy, fin);
   for (const pl of S.plans) if (planEnMes(pl, ym)){ if (pl.tipo === 'ingreso') M.pendIng += pl.importe; else M.plan += pl.importe; }
-  for (const k of Object.keys(M)) M[k] = r2(M[k]);
+  for (const k of Object.keys(M)) if (k !== 'usadoDe') M[k] = r2(M[k]);
   M.pend = r2(M.pendFijos + M.pendHuchas + M.sobre + M.plan);
-  M.sobra = r2(M.ing + M.pendIng - M.gas - M.huchas - M.pend);
+  M.sobra = r2(M.ing + M.pendIng + M.deAhorro - M.gas - M.huchas - M.pend);
   M.ahorroMes = r2(M.ahorro + M.pendAhorro);
   const dest = [...new Set(S.recs.filter(r => r.tipo === 'traspaso' && r.activo !== false && ahorro(r.hacia)).map(r => ctaNombre(r.hacia)))];
   M.ahorroA = dest.length === 1 ? dest[0] : 'ahorro e inversión';
@@ -1307,7 +1317,7 @@ function vPeriodo(hoy){
   return `<section class="card pcardS" aria-label="Días de este mes"><div class="card-h"><h2>${cap(mesAnyo(ym))}</h2><span class="pquedan">${dRest === 0 ? 'Último día' : dRest === 1 ? 'Queda 1 día' : `Quedan ${dRest} días`}</span></div>
     ${timeline(diasMes(ym), dia - 1, `1 ${mc}`, `${diasMes(ym)} ${mc}`, `Hoy · ${dia}`)}
     <div class="ppie"><div><span>Ingresos</span><b class="p">${eur(r2(M.ing + M.pendIng), {signo:true})}</b></div><div><span>Gastado y apartado</span><b>${eur(r2(M.gas + M.huchas))}</b></div></div>
-    ${falta.length || M.ahorroMes > 0 ? `<p class="pnota">${falta.length ? `Falta por pagar: ${falta.join(', ')}.` : ''}${M.ahorroMes > 0 ? ` Además, apartas ${eur(M.ahorroMes, {dec:0})} a ${esc(M.ahorroA)}.` : ''}</p>` : ''}</section>`;
+    ${falta.length || M.ahorroMes > 0 || M.usado > 0 ? `<p class="pnota">${falta.length ? `Falta por pagar: ${falta.join(', ')}.` : ''}${M.ahorroMes > 0 ? ` Además, apartas ${eur(M.ahorroMes, {dec:0})} a ${esc(M.ahorroA)}.` : ''}${M.usado > 0 ? ` Has sacado ${eur(M.usado, {dec:0})} de ${esc(M.usadoDe || 'tus ahorros')}: lo que pagues con ese dinero no se descuenta de la nómina.` : ''}</p>` : ''}</section>`;
 }
 function vCargando(){ return vTop('Hola, Jordi', {sub:fechaLarga(hoyISO()), greet:true}) + `<section class="hero" aria-busy="true"><p class="hero-cap">Abriendo tus cuentas…</p><div class="hero-skel"></div></section>`; }
 function vBienvenida(){
@@ -1343,7 +1353,7 @@ function vHero(hoy){
     <div class="hero-top">${seg}<p class="hero-r">${dRest === 0 ? 'Último día' : dRest === 1 ? 'Queda 1 día' : `Quedan ${dRest} días`}</p></div>
     <p class="hero-k">${over ? 'Este mes te faltarán' : 'Te sobrará este mes'}</p>
     <p class="hero-big">${eur(Math.abs(M.sobra))}</p>
-    <p class="hero-sub">${falta.length ? `Cuando pagues lo que falta: ${falta.join(', ')}.` : 'Ya has pagado todo lo de este mes.'}${M.ahorroMes > 0 ? ` Además, apartas ${eur(M.ahorroMes, {dec:0})} a ${esc(M.ahorroA)}.` : ''}</p>
+    <p class="hero-sub">${falta.length ? `Cuando pagues lo que falta: ${falta.join(', ')}.` : 'Ya has pagado todo lo de este mes.'}${M.ahorroMes > 0 ? ` Además, apartas ${eur(M.ahorroMes, {dec:0})} a ${esc(M.ahorroA)}.` : ''}${M.usado > 0 ? ` Has sacado ${eur(M.usado, {dec:0})} de ${esc(M.usadoDe || 'tus ahorros')}: lo que pagues con ese dinero no se descuenta de la nómina.` : ''}</p>
     ${timeline(diasMes(ym), dia - 1, `1 ${mc}`, `${diasMes(ym)} ${mc}`, `Hoy · ${dia}`)}
     <div class="hero-foot"><span>Ingresos<b class="p">${eur(r2(M.ing + M.pendIng), {signo:true})}</b></span><span>Gastado y apartado<b>${eur(-r2(M.gas + M.huchas))}</b></span></div>
   </section>`;
@@ -1822,11 +1832,11 @@ function detalleMes(ym, rows){
   let titulo, dl, total, verbo;
   if (ym < cur){
     const R = realMes(ym); titulo = 'mes cerrado'; verbo = 'fueron'; total = ['Te sobró', R.neto];
-    dl = entro(R.ing, R) + fila('Gastaste', -R.gas) + huchas(R, true);
+    dl = entro(R.ing, R) + (R.deAhorro ? fila('De tus ahorros', R.deAhorro) : '') + fila('Gastaste', -R.gas) + huchas(R, true);
   } else if (ym === cur){
     const M = sobraMes(hoyISO()); titulo = 'en curso'; verbo = 'van'; total = ['Te sobrará', M.sobra];
     const falta = [M.pendFijos && `fijos ${eur(M.pendFijos, {dec:0})}`, M.sobre && `sobre ${eur(M.sobre, {dec:0})}`, M.pendHuchas && `huchas ${eur(M.pendHuchas, {dec:0})}`, M.plan && `planificados ${eur(M.plan, {dec:0})}`].filter(Boolean);
-    const RM = realMes(ym); dl = entro(M.ing, RM) + (M.pendIng ? fila('Falta por cobrar', M.pendIng) : '') + fila('Gastado', -M.gas) + huchas(RM, false)
+    const RM = realMes(ym); dl = entro(M.ing, RM) + (M.pendIng ? fila('Falta por cobrar', M.pendIng) : '') + (M.deAhorro ? fila('De tus ahorros', M.deAhorro) : '') + fila('Gastado', -M.gas) + huchas(RM, false)
        + (M.pend ? `<div><dt>Falta por pagar<small>${falta.join(' · ')}</small></dt><dd>${eur(-M.pend)}</dd></div>` : '');
   } else {
     const r = rows.find(x => x.ym === ym), n = recargasEnMes(ym, Number(S.cfg.sobre.dia) || 0); titulo = 'previsto'; verbo = 'irán'; total = ['Te sobrará', r.neto];
