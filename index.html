@@ -1718,7 +1718,7 @@ function sheetCmpCat(id){
   const c = comparaHastaHoy(hoyISO()); if (!c) return; const nombre = id === '_' ? 'Sin categoría' : catNombre(id);
   const lado = (ym, r) => { const l = (r.l[id] || []).slice().sort((a,b) => a.fecha < b.fecha ? 1 : -1), f = r.f[id] || [], t = r2(l.reduce((a,m) => a + m.importe, 0));
     return `<div><div class="card-h"><h3 class="section-t">${cap(mesNombre(ym))}</h3><b>${eur(t)}</b></div>${l.length ? `<div class="rows">${l.map(m => movRow(m, {fecha:true, sinCat:true})).join('')}</div>` : `<p class="muted">Nada del 1 al ${c.d}.</p>`}
-      ${f.length ? `<p class="muted">No cuenta${f.length > 1 ? 'n' : ''} ${f.map(m => `${esc(m.detalle || nombre)} (${eur(m.importe)})`).join(', ').replace(/, ([^,]*)$/, ' y $1')}, porque ${f.length > 1 ? 'son fijos' : 'es un fijo'}.</p>` : ''}</div>`; };
+      ${f.length ? `<p class="muted">No cuenta${f.length > 1 ? 'n' : ''} ${((l) => l.length > 1 ? l.slice(0, -1).join(', ') + ' y ' + l[l.length - 1] : l[0])(f.map(m => `${esc(m.detalle || nombre)} (${eur(m.importe)})`))}, porque ${f.length > 1 ? 'son fijos' : 'es un fijo'}.</p>` : ''}</div>`; };
   openSheet(`${nombre}, del 1 al ${c.d}`, `<div class="form">${lado(c.cur, c.a)}${lado(c.prev, c.b)}</div>`);
 }
 function comparaMes(v, ym, campo){
