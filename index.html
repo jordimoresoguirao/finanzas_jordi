@@ -127,6 +127,7 @@ b{font-weight:700}
 .hdr-t h1.greet{font-size:15.5px;font-weight:700;letter-spacing:-.01em}
 .hdr-t p{font-size:12.5px;color:var(--hero-mute);margin-top:1px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .hdr .avatar{width:40px;height:40px;font-size:13.5px;background:rgba(255,255,255,.12);color:var(--hero-ink)}
+button.avatar{cursor:pointer}button.avatar:active{background:rgba(255,255,255,.22)}
 .hdr .rbtn{width:38px;height:38px;background:rgba(255,255,255,.12);color:var(--hero-ink);box-shadow:none}
 .hdr .rbtn.on{background:rgba(255,255,255,.26);color:var(--hero-ink)}
 .hdr .rbtn:disabled{opacity:.35}
@@ -574,6 +575,21 @@ body.locked{overflow:hidden}
 @media (max-height:640px){ .lock-pad{gap:10px 22px} .lock-pad button{width:66px;height:66px;font-size:23.5px} .lock-dots{margin:20px 0 24px} }
 
 /* Aviso flotante */
+.menu{position:fixed;inset:0;z-index:55}
+.menu-scrim{position:absolute;inset:0;background:var(--scrim);opacity:0;transition:opacity .24s ease}
+.menu-panel{position:absolute;top:0;bottom:0;left:0;width:min(84vw,340px);background:var(--bg);display:flex;flex-direction:column;overflow-y:auto;overscroll-behavior:contain;transform:translateX(-100%);transition:transform .26s cubic-bezier(.32,.72,0,1);box-shadow:var(--lift);border-radius:0 24px 24px 0}
+.menu.open .menu-scrim{opacity:1}.menu.open .menu-panel{transform:none}
+.menu-panel.arrastra{transition:none}
+.menu-top{background:linear-gradient(180deg,var(--hero-1) 0%,var(--hero-2) 100%);color:var(--hero-ink);padding:calc(env(safe-area-inset-top,0px) + 22px) 22px 22px;display:flex;align-items:center;gap:14px}
+.menu-top .avatar{width:48px;height:48px;font-size:15.5px;background:rgba(255,255,255,.12);color:var(--hero-ink)}
+.menu-top h2{font-size:20px;font-weight:800;letter-spacing:-.015em}
+.menu-list{padding:12px 10px calc(24px + env(safe-area-inset-bottom,0px));display:grid;gap:2px}
+.mitem{display:flex;align-items:center;gap:14px;padding:12px;border-radius:18px;text-align:left;min-height:64px}
+.mitem:active,.mitem:focus-visible{background:var(--surface)}
+.mico{flex:none;width:42px;height:42px;border-radius:50%;display:grid;place-items:center;background:var(--accent-soft);color:var(--accent)}
+.mitem .lrow-main{flex:1;min-width:0}.mitem .lrow-t{font-size:15.5px;font-weight:700}.mitem .chev{color:var(--ink-3);font-size:20px}
+.aj-t{padding:6px 6px 0}
+@media (prefers-reduced-motion: reduce){.menu-scrim,.menu-panel{transition:none}}
 .toast{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(70px + var(--nav-b));z-index:60;background:var(--inv-bg);color:var(--inv-ink);border-radius:18px;padding:11px 12px 11px 16px;display:flex;gap:12px;align-items:center;width:max-content;max-width:calc(100% - 32px);box-shadow:var(--lift);font-size:12.5px;font-weight:600}
 .toast button{color:var(--inv-ink);font-weight:800;text-decoration:underline;text-underline-offset:3px;padding:4px 6px}
 /* Transiciones, a partir de aerovanceMX: Motion Prompt #057 (Tabs) · MIT License (c) 2026 Shohei Ohtaki · https://showheyohtaki.github.io/motion-prompt/#057
@@ -640,6 +656,8 @@ body.locked{overflow:hidden}
     <div id="sheetBody"></div>
   </section>
 </div>
+
+<div id="menu" class="menu" hidden></div>
 
 <input type="file" id="fileCopia" class="sr" accept=".json,application/json" tabindex="-1" aria-hidden="true">
 
@@ -1089,6 +1107,9 @@ const IC = {
   star:'<path d="m12 4.2 2.4 4.9 5.3.8-3.9 3.7.9 5.3-4.7-2.5-4.7 2.5.9-5.3-3.9-3.7 5.3-.8z"/>',
   arrowin:'<path d="M12 4v11M7.5 10.5 12 15l4.5-4.5M5 19.5h14"/>',
   arrows:'<path d="M5 8.5h13.5M15.5 5.5l3 3-3 3M19 15.5H5.5M8.5 12.5l-3 3 3 3"/>',
+  lock:'<rect x="5" y="10.5" width="14" height="9.5" rx="2.5"/><path d="M8.5 10.5V8a3.5 3.5 0 0 1 7 0v2.5M12 14.5v2"/>',
+  cloud:'<path d="M7.5 18.5h9.5a3.5 3.5 0 0 0 .4-7 5.5 5.5 0 0 0-10.6-1.3A4 4 0 0 0 7.5 18.5z"/>',
+  plan:'<path d="M6 4.5h12M6 9.5h12M6 14.5h7M6 19.5h5"/>',
   bank:'<path d="M4 9.5 12 5l8 4.5"/><path d="M5.5 10v7.5M9.8 10v7.5M14.2 10v7.5M18.5 10v7.5M4 19.5h16"/>',
   pig:'<path d="M5.5 11.8C5.5 8.5 8.4 6 12 6c2.2 0 4 .9 5.2 2.3L19.5 7v3.4l1 .4v3l-1.6.4a6.5 6.5 0 0 1-2.4 2.6v2.7h-2.6v-1.9a8.5 8.5 0 0 1-3.6 0v1.9H7.7v-2.8a5.6 5.6 0 0 1-2.2-4.3z"/><path d="M15.5 10.3h.01"/>',
   trend:'<path d="M4 18.5 9.5 13l3.5 3.5 7-7"/><path d="M15 9.5h5v5"/>',
@@ -1108,10 +1129,10 @@ const banner = () => S.mode === 'memoria' ? `<p class="banner">Este navegador no
 const iniciales = () => esc((S.cfg?.nombre || 'Jordi').trim().slice(0, 2).toUpperCase());
 function vTop(t, o = {}){ return vHdr({title:t, sub:o.sub, greet:o.greet, acts:o.acts, back:o.back}); }
 function vHdr(o){
-  const lead = o.back ? `<button class="rbtn" data-act="back" aria-label="Volver">${ic('left')}</button>` : `<span class="avatar" aria-hidden="true">${iniciales()}</span>`;
+  const lead = o.back ? `<button class="rbtn" data-act="back" aria-label="Volver">${ic('left')}</button>` : `<button class="avatar" data-act="menu" aria-label="Menú" aria-haspopup="dialog" aria-expanded="false">${iniciales()}</button>`;
   return `<section class="hdr ${o.cls || ''}"><header class="hdr-bar">${lead}<div class="hdr-t"><h1 class="${o.greet ? 'greet' : ''}">${o.title}</h1>${o.sub ? `<p>${o.sub}</p>` : ''}</div><div class="top-a">${o.acts || ''}</div></header>${o.body || ''}</section>`;
 }
-const btnAjustes = () => `<button class="rbtn" data-act="ajustes" aria-label="Ajustes">${ic('gear')}</button>`;
+const btnAjustes = () => '';
 const btnOjo = () => `<button class="rbtn ${PRIVADO ? 'on' : ''}" data-act="privado" aria-pressed="${PRIVADO}" aria-label="${PRIVADO ? 'Enseñar los importes' : 'Ocultar los importes'}">${ic(PRIVADO ? 'eyeoff' : 'eye')}</button>`;
 /* Buenos días de 6 a 14, buenas tardes de 14 a 21 y buenas noches el resto, madrugada incluida */
 function saludo(){ const h = new Date().getHours(); return h < 6 ? 'Buenas noches' : h < 14 ? 'Buenos días' : h < 21 ? 'Buenas tardes' : 'Buenas noches'; }
@@ -1886,33 +1907,85 @@ function vFuturo(){
 }
 
 /* ----- Ajustes ----- */
-function vAjustes(){
-  if (!S.cfg) return vSinCfg('Ajustes');
-  const c = S.cfg, hoy = hoyISO(), conP = c.categorias.filter(x => x.tipo === 'gasto' && x.presupuesto > 0 && !x.oculta), totP = conP.reduce((a,x) => a + x.presupuesto, 0);
-  const row = (act, t, s, v = '', extra = '') => `<button class="prow" data-act="${act}" ${extra}><span class="lrow-main"><span class="lrow-t">${t}</span>${s ? `<span class="lrow-s">${s}</span>` : ''}</span><span class="lrow-v">${v}<span class="chev">›</span></span></button>`;
-  return vTop('Ajustes', {back:true}) + banner() +
-   `<section class="card"><div class="card-h"><h2>Cuentas</h2><button class="link" data-act="new-cuenta">Añadir</button></div><div>${ordenCuentas().map(a => row('edit-cuenta', esc(a.nombre), CTA_L[a.tipo] || '', `<span class="num ${saldo(a) < 0 ? 'neg' : ''}">${eur(saldo(a))}</span>`, `data-id="${esc(a.id)}"`)).join('') || '<p class="muted">Sin cuentas todavía.</p>'}</div></section>
-   <section class="card"><div class="card-h"><h2>Préstamos</h2><button class="link" data-act="new-deuda">Añadir</button></div><div>${S.deudas.map(d => { const e = estadoDeuda(d, S.movs, hoy); return row('edit-deuda', esc(d.nombre), isFinite(e.cuotasRest) ? `${e.cuotasRest} cuotas de ${eur(d.cuota)}, TIN del ${fmtIn(d.tin)} %` : 'Revisa la cuota', `<span class="num neg">${eur(-e.pendiente)}</span>`, `data-id="${esc(d.id)}"`); }).join('') || '<p class="muted">Sin préstamos.</p>'}</div></section>
-   <section class="card"><h2>Tu plan</h2><div>
-     ${row('sheet-sobre', 'Sobre semanal', c.sobre.importe > 0 ? `${eur(c.sobre.importe)} cada ${DIAS[c.sobre.dia]} en ${esc(ctaNombre(c.sobre.cuenta))}` : 'Sin configurar')}
-     ${row('sheet-sueldo', 'Sueldo y pagas', `${c.sueldo.pagas} pagas${Number(c.sueldo.pagas) === 14 && c.sueldo.extra > 0 ? `, extra de ${eur(c.sueldo.extra, {dec:0})}` : ''}, IPC del ${fmtIn(ipcAnual())} %`)}
-     ${row('sheet-cats', 'Categorías y presupuesto', conP.length ? `${conP.length} con presupuesto, ${eur(totP, {dec:0})} al mes` : 'Sin presupuesto todavía')}
-     ${row('fijos', 'Fijos de cada mes', `${S.recs.length} ${S.recs.length === 1 ? 'fijo' : 'fijos'}`)}
-     ${row('stby', 'STBY', stbyResumenTxt())}
-     ${row('inicio-app', 'La app cuenta desde', 'Lo anterior no sale en Análisis, Futuro ni Patrimonio', cap(mesAnyo(inicioApp())))}
-   </div></section>
-   <section class="card"><h2>Seguridad</h2><div>
-     ${row('codigo', 'Código de acceso', pinActual() ? 'Lo pide al abrir la app' : 'La app se abre sin pedir nada', pinActual() ? 'Activado' : 'Desactivado')}
-     ${row('faceid', 'Entrar con Face ID', 'Con el código de reserva', faceIdActual() ? 'Activado' : 'Desactivado')}
-   </div><p class="muted">El código y Face ID se guardan solo en este dispositivo.</p></section>
-   <section class="card"><h2>Tus datos</h2><div>
-     ${S.mode === 'local' ? row('github', 'Guardar en GitHub', syncResumen()) : ''}
-     ${row('export-csv', 'Exportar movimientos', 'CSV para abrir en Excel')}
-     ${row('export-json', 'Copia de seguridad completa', S.mode === 'db' ? 'Archivo JSON con todo' : `Archivo JSON con todo. ${S.copia ? `La última, el ${fechaDM(S.copia)}` : 'Aún no has hecho ninguna'}`)}
+const ajRow = (act, t, s, v = '', extra = '') => `<button class="prow" data-act="${act}" ${extra}><span class="lrow-main"><span class="lrow-t">${t}</span>${s ? `<span class="lrow-s">${s}</span>` : ''}</span><span class="lrow-v">${v}<span class="chev">›</span></span></button>`;
+const btnAnadir = (act, que) => `<button class="rbtn" data-act="${act}" aria-label="Añadir ${que}">${ic('plus')}</button>`;
+/* Cada parte de los ajustes, como pantalla propia: se abren desde el menú de las iniciales */
+const AJ = {
+  'aj-cuentas': {t:'Cuentas', ico:'bank', acts:() => btnAnadir('new-cuenta', 'cuenta'),
+    resumen:() => `${S.cuentas.length} ${S.cuentas.length === 1 ? 'cuenta' : 'cuentas'}`,
+    html:() => `<section class="card"><div>${ordenCuentas().map(a => ajRow('edit-cuenta', esc(a.nombre), CTA_L[a.tipo] || '', `<span class="num ${saldo(a) < 0 ? 'neg' : ''}">${eur(saldo(a))}</span>`, `data-id="${esc(a.id)}"`)).join('') || '<p class="muted">Aún no tienes cuentas. Añade la primera con el botón +.</p>'}</div></section>`},
+  'aj-prestamos': {t:'Préstamos', ico:'card', acts:() => btnAnadir('new-deuda', 'préstamo'),
+    resumen:() => { const v = r2(S.deudas.reduce((a,d) => a + estadoDeuda(d, S.movs, hoyISO()).pendiente, 0)); return S.deudas.length ? `Quedan ${eur(v)} por pagar` : 'Ninguno'; },
+    html:() => { const hoy = hoyISO(); return `<section class="card"><div>${S.deudas.map(d => { const e = estadoDeuda(d, S.movs, hoy); return ajRow('edit-deuda', esc(d.nombre), isFinite(e.cuotasRest) ? `${e.cuotasRest} cuotas de ${eur(d.cuota)}, TIN del ${fmtIn(d.tin)} %` : 'Revisa la cuota', `<span class="num neg">${eur(-e.pendiente)}</span>`, `data-id="${esc(d.id)}"`); }).join('') || '<p class="muted">No tienes ningún préstamo. Si tienes uno, añádelo con el botón + y la app anotará cada cuota.</p>'}</div></section>`; }},
+  'aj-plan': {t:'Plan', ico:'plan',
+    resumen:() => 'Sobre, sueldo, presupuestos y fijos',
+    html:() => { const c = S.cfg, conP = c.categorias.filter(x => x.tipo === 'gasto' && x.presupuesto > 0 && !x.oculta), totP = conP.reduce((a,x) => a + x.presupuesto, 0);
+      return `<section class="card"><div>
+     ${ajRow('sheet-sobre', 'Sobre semanal', c.sobre.importe > 0 ? `${eur(c.sobre.importe)} cada ${DIAS[c.sobre.dia]} en ${esc(ctaNombre(c.sobre.cuenta))}` : 'Sin configurar')}
+     ${ajRow('sheet-sueldo', 'Sueldo y pagas', `${c.sueldo.pagas} pagas${Number(c.sueldo.pagas) === 14 && c.sueldo.extra > 0 ? `, extra de ${eur(c.sueldo.extra, {dec:0})}` : ''}, IPC del ${fmtIn(ipcAnual())} %`)}
+     ${ajRow('sheet-cats', 'Categorías y presupuesto', conP.length ? `${conP.length} con presupuesto, ${eur(totP, {dec:0})} al mes` : 'Sin presupuesto todavía')}
+     ${ajRow('fijos', 'Fijos de cada mes', `${S.recs.length} ${S.recs.length === 1 ? 'fijo' : 'fijos'}`)}
+     ${ajRow('stby', 'STBY', stbyResumenTxt())}
+     ${ajRow('inicio-app', 'La app cuenta desde', 'Lo anterior no sale en Análisis, Futuro ni Patrimonio', cap(mesAnyo(inicioApp())))}
+   </div></section>`; }},
+  'aj-seguridad': {t:'Seguridad', ico:'lock',
+    resumen:() => pinActual() ? (faceIdActual() ? 'Código y Face ID' : 'Código activado') : 'Sin código',
+    html:() => `<section class="card"><div>
+     ${ajRow('codigo', 'Código de acceso', pinActual() ? 'Lo pide al abrir la app' : 'La app se abre sin pedir nada', pinActual() ? 'Activado' : 'Desactivado')}
+     ${ajRow('faceid', 'Entrar con Face ID', 'Con el código de reserva', faceIdActual() ? 'Activado' : 'Desactivado')}
+   </div><p class="muted">El código y Face ID se guardan solo en este dispositivo.</p></section>`},
+  'aj-datos': {t:'Tus datos', ico:'cloud',
+    resumen:() => S.mode === 'local' && S.sync?.token ? syncResumen() : 'Copias de seguridad',
+    html:() => `<section class="card"><div>
+     ${S.mode === 'local' ? ajRow('github', 'Guardar en GitHub', syncResumen()) : ''}
+     ${ajRow('export-csv', 'Exportar movimientos', 'CSV para abrir en Excel')}
+     ${ajRow('export-json', 'Copia de seguridad completa', S.mode === 'db' ? 'Archivo JSON con todo' : `Archivo JSON con todo. ${S.copia ? `La última, el ${fechaDM(S.copia)}` : 'Aún no has hecho ninguna'}`)}
      ${S.mode === 'db' ? '' : '<label class="prow" for="fileCopia"><span class="lrow-main"><span class="lrow-t">Importar una copia</span><span class="lrow-s">Trae tus datos de la versión de claude.ai o de otra copia</span></span><span class="lrow-v"><span class="chev">›</span></span></label>'}
-     ${row('reset', '<span class="neg">Reiniciar configuración</span>', 'Borra cuentas, fijos y préstamo y vuelve al asistente')}
-   </div><p class="muted">${S.mode === 'db' ? 'Tus datos se guardan en esta app de claude.ai. Solo tú puedes verlos y cambiarlos, aunque compartas el enlace.' : notaDatosLocal()}</p></section>`;
+     ${ajRow('reset', '<span class="neg">Reiniciar configuración</span>', 'Borra cuentas, fijos y préstamo y vuelve al asistente')}
+   </div><p class="muted">${S.mode === 'db' ? 'Tus datos se guardan en esta app de claude.ai. Solo tú puedes verlos y cambiarlos, aunque compartas el enlace.' : notaDatosLocal()}</p></section>`},
+};
+function vAj(k){ const a = AJ[k]; if (!S.cfg) return vSinCfg(a.t); return vTop(a.t, {back:true, acts:a.acts?.()}) + banner() + a.html(); }
+/* Ajustes de antes (por si alguna parte de la app aún lo abre): todas las partes seguidas */
+function vAjustes(){ if (!S.cfg) return vSinCfg('Ajustes'); return vTop('Ajustes', {back:true}) + banner() + Object.values(AJ).map(a => `<h2 class="section-t aj-t">${a.t}</h2>${a.html()}`).join(''); }
+
+/* Menú lateral: sale de la izquierda al tocar tus iniciales */
+function menuHTML(){
+  return `<div class="menu-scrim" data-act="menu-cerrar"></div>
+  <nav class="menu-panel" role="dialog" aria-modal="true" aria-label="Menú">
+    <div class="menu-top"><span class="avatar">${iniciales()}</span><h2>${esc(S.cfg?.nombre || 'Jordi')}</h2><button class="sr" data-act="menu-cerrar">Cerrar el menú</button></div>
+    <div class="menu-list">${Object.entries(AJ).map(([k, a]) => `<button class="mitem" data-act="menu-ir" data-v="${k}"><span class="mico">${ic(a.ico, 21)}</span><span class="lrow-main"><span class="lrow-t">${a.t}</span><span class="lrow-s">${S.cfg ? a.resumen() : ''}</span></span><span class="chev">›</span></button>`).join('')}</div>
+  </nav>`;
 }
+const menuAbierto = () => !$('#menu').hidden;
+function abrirMenu(){
+  if (!S.cfg) return; const m = $('#menu'); m.innerHTML = menuHTML(); m.hidden = false; document.body.classList.add('noscroll');
+  document.querySelectorAll('.hdr [data-act=menu]').forEach(b => b.setAttribute('aria-expanded', 'true'));
+  void m.offsetWidth; m.classList.add('open'); setTimeout(() => m.querySelector('.mitem')?.focus({preventScroll:true}), 30);
+}
+function cerrarMenu(sinAnim){
+  const m = $('#menu'); if (m.hidden) return; m.classList.remove('open'); document.body.classList.remove('noscroll');
+  document.querySelectorAll('.hdr [data-act=menu]').forEach(b => b.setAttribute('aria-expanded', 'false'));
+  const fin = () => { if (!m.classList.contains('open')){ m.hidden = true; m.innerHTML = ''; } };
+  if (sinAnim || matchMedia('(prefers-reduced-motion: reduce)').matches) fin(); else setTimeout(fin, 260);
+  if (!sinAnim) $('.hdr [data-act=menu]')?.focus({preventScroll:true});
+}
+/* Cerrar deslizando hacia la izquierda, como las ventanas hacia abajo */
+(function(){
+  const m = document.getElementById('menu'); let x0 = null, y0 = 0, dx = 0, t0 = 0, t1 = 0, activo = false, decidido = false;
+  const panel = () => m.querySelector('.menu-panel'), scrim = () => m.querySelector('.menu-scrim');
+  m.addEventListener('touchstart', e => { if (e.touches.length !== 1 || !panel()) { x0 = null; return; } x0 = e.touches[0].clientX; y0 = e.touches[0].clientY; dx = 0; t0 = e.timeStamp; activo = false; decidido = false; }, {passive:true});
+  m.addEventListener('touchmove', e => {
+    if (x0 == null) return; const d = e.touches[0].clientX - x0, dy = e.touches[0].clientY - y0;
+    if (!decidido){ if (Math.abs(d) < 6 && Math.abs(dy) < 6) return; decidido = true; activo = d < 0 && Math.abs(d) > Math.abs(dy); if (activo) panel().classList.add('arrastra'); }
+    if (!activo) return; e.preventDefault();
+    if (Math.min(0, d) > -dx + 2) t0 = e.timeStamp; dx = Math.max(0, -d); t1 = e.timeStamp;
+    panel().style.transform = `translateX(${-dx}px)`; scrim().style.opacity = String(Math.max(0, 1 - dx/(panel().offsetWidth || 1)));
+  }, {passive:false});
+  const soltar = () => { if (x0 == null) return; x0 = null; if (!activo) return; activo = false; const p = panel(); if (!p) return; p.classList.remove('arrastra');
+    const rapido = dx/Math.max(16, t1 - t0) > .5 && dx > 30; p.style.transform = ''; scrim().style.opacity = '';
+    if (dx > Math.min(110, p.offsetWidth*.3) || rapido) cerrarMenu(); };
+  m.addEventListener('touchend', soltar); m.addEventListener('touchcancel', soltar);
+})();
 
 /* ----- STBY ----- */
 const stbyPend = () => S.stby.filter(t => !t.cobrado);
@@ -1949,7 +2022,7 @@ function vStby(){
    ${meses.length ? `<section class="card"><div style="display:grid;gap:4px"><h2>IRPF que te han quitado</h2><p class="muted">Por la nómina en la que venía, según lo que marcaste al cobrarla.</p></div><div>${meses.map(ym => `<div class="lrow"><span class="lrow-main"><span class="lrow-t">Nómina de ${mesNombre(ym)}</span><span class="lrow-s">${nb(nom[ym].n)}</span></span><span class="lrow-v neg">${eur(-nom[ym].v)}</span></div>`).join('')}</div></section>` : ''}
    ${cob.length ? `<details class="card"><summary><span class="sumt"><b>Cobrados</b><small>${nb(cob.length)}</small></span><span class="chev" aria-hidden="true">›</span></summary><div class="mlist">${cob.slice(0, 40).map(row).join('')}</div></details>` : ''}`;
 }
-const VIEWS = {inicio:vInicio, resumen:vInicio, movimientos:vMovimientos, patrimonio:vPatrimonio, analisis:vAnalisis, proyeccion:vAnalisis, ajustes:vAjustes, mas:vAjustes, stby:vStby};
+const VIEWS = {inicio:vInicio, resumen:vInicio, movimientos:vMovimientos, patrimonio:vPatrimonio, analisis:vAnalisis, proyeccion:vAnalisis, ajustes:vAjustes, mas:vAjustes, stby:vStby, ...Object.fromEntries(Object.keys(AJ).map(k => [k, () => vAj(k)]))};
 
 /* ===== Hojas ===== */
 let lastFocus = null;
@@ -3048,7 +3121,10 @@ function slide(fn, kind){
 function ir(t, apilar){ if (t === S.tab && !apilar){ window.scrollTo({top:0, behavior:'smooth'}); return; } slide(() => { if (apilar){ if (S.tab !== t) S.hist.push(S.tab); } else S.hist = []; if (S.tab !== t) S.cmp = false; S.tab = t; S.buscar = false; window.scrollTo(0,0); render(); }, apilar ? 'push' : null); }
 const ACT = {
   tab: b => ir(b.dataset.tab, false),
-  ajustes: () => ir('ajustes', true),
+  ajustes: () => abrirMenu(),
+  menu: () => menuAbierto() ? cerrarMenu() : abrirMenu(),
+  'menu-cerrar': () => cerrarMenu(),
+  'menu-ir': b => { cerrarMenu(true); ir(b.dataset.v, true); },
   back: () => slide(() => { S.tab = S.hist.pop() || 'inicio'; S.buscar = false; window.scrollTo(0,0); render(); }, 'pop'),
   hero: b => { if ((S.hero || 'semana') === b.dataset.v) return; S.hero = b.dataset.v; render(); },
   cmp: () => { S.cmp = !S.cmp; render(); },
@@ -3106,7 +3182,7 @@ document.addEventListener('change', e => {
 let storageT = 0;
 window.addEventListener('storage', e => { if (S.mode !== 'local' || (e.key && !e.key.startsWith(LS))) return; clearTimeout(storageT); storageT = setTimeout(() => { cargarLocal(); after(); }, 150); });
 document.addEventListener('toggle', e => { if (e.target.id === 'recsBox') S.recsOpen = e.target.open; }, true);
-document.addEventListener('keydown', e => { if (e.key === 'Escape' && !$('#sheet').hidden) closeSheet(); });
+document.addEventListener('keydown', e => { if (e.key !== 'Escape') return; if (!$('#sheet').hidden) closeSheet(); else if (menuAbierto()) cerrarMenu(); });
 document.addEventListener('submit', e => {
   if (e.target.id !== 'fQuick') return; e.preventDefault();
   if (!S.cfg) return sheetSetup();
