@@ -258,6 +258,19 @@ label.prow{cursor:pointer}
 .mesnav{display:flex;align-items:center;gap:10px;justify-content:space-between}
 .mesnav h2{flex:1;text-align:center;font-size:clamp(17px,5vw,21.5px);font-weight:800;letter-spacing:-.02em}
 .mesnav h2 small{display:block;font-size:11px;font-weight:600;color:var(--ink-3);letter-spacing:0}
+.mesbtn{display:inline-flex;align-items:center;gap:4px;max-width:100%;font:inherit;letter-spacing:inherit;color:inherit;padding:2px 4px;border-radius:12px}
+.mesbtn svg{flex:none;opacity:.7}
+.mesbtn:active{opacity:.7}
+.mpick{display:grid;gap:14px;padding-bottom:6px}
+.mpick-y{display:flex;align-items:center;justify-content:space-between;gap:10px}
+.mpick-y b{font-size:21px;font-weight:800;letter-spacing:-.02em;font-variant-numeric:tabular-nums}
+.mpick-y .rbtn{background:var(--surface-2)}
+.mpick-y .rbtn:disabled{opacity:.3}
+.mpick-g{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+.mcell{display:grid;place-items:center;text-align:center;padding:0 6px;height:50px;border-radius:14px;background:var(--surface-2);font-weight:600;font-size:14.5px;color:var(--ink)}
+.mcell.hoy{box-shadow:inset 0 0 0 1.5px var(--accent);color:var(--accent)}
+.mcell.on{background:var(--accent);color:var(--accent-ink);box-shadow:none}
+.mcell:disabled{opacity:.32}
 .kpis{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
 .kpi{background:var(--surface);border-radius:24px;padding:14px 13px 15px;box-shadow:none;min-width:0;display:grid;gap:6px;text-align:left}
 .kpi span{font-size:13px;font-weight:600;color:var(--ink-3);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
@@ -1518,7 +1531,7 @@ function vMovimientos(){
   const fres = () => { const n = list.length, g = r2(list.reduce((a,m) => a + (m.tipo === 'gasto' ? m.importe : 0), 0)), i = r2(list.reduce((a,m) => a + (m.tipo === 'ingreso' ? m.importe : 0), 0));
     const suma = [g ? `<b>${eur(g)}</b> en gastos` : '', i ? `<b>${eur(i)}</b> en ingresos` : ''].filter(Boolean).join(' y ');
     return `<div class="fres"><span>${n ? `${n} ${n === 1 ? 'movimiento' : 'movimientos'}${suma ? ': ' + suma : ''}` : 'Ninguno'}</span><button class="link" data-act="limpiar">Quitar filtros</button></div>`; };
-  return vHdr({title:'Movimientos', acts:`<button class="rbtn ${S.buscar ? 'on' : ''}" data-act="buscar" aria-label="Buscar" aria-pressed="${!!S.buscar}">${ic('search')}</button>${btnOjo()}${btnAjustes()}`, body:`<div class="mesnav"><button class="rbtn" data-act="mes" data-d="-1" aria-label="Mes anterior" ${ym <= min ? 'disabled' : ''}>${ic('left')}</button><h2>${cap(mesAnyo(ym))}${ym === cur ? '<small>En curso</small>' : ym > cur ? '<small>El mes que viene</small>' : ''}</h2><button class="rbtn" data-act="mes" data-d="1" aria-label="Mes siguiente" ${ym >= max ? 'disabled' : ''}>${ic('right')}</button></div>
+  return vHdr({title:'Movimientos', acts:`<button class="rbtn ${S.buscar ? 'on' : ''}" data-act="buscar" aria-label="Buscar" aria-pressed="${!!S.buscar}">${ic('search')}</button>${btnOjo()}${btnAjustes()}`, body:`<div class="mesnav"><button class="rbtn" data-act="mes" data-d="-1" aria-label="Mes anterior" ${ym <= min ? 'disabled' : ''}>${ic('left')}</button><h2><button class="mesbtn" data-act="mes-elegir" aria-haspopup="dialog" aria-label="Elegir mes: ${cap(mesAnyo(ym))}">${cap(mesAnyo(ym))}${ic('down', 18, 2.4)}</button>${ym === cur ? '<small>En curso</small>' : ym > cur ? '<small>El mes que viene</small>' : ''}</h2><button class="rbtn" data-act="mes" data-d="1" aria-label="Mes siguiente" ${ym >= max ? 'disabled' : ''}>${ic('right')}</button></div>
    <div class="kpis bajos"><div class="kpi"><span>Ingresado</span><b class="pos">${eurK(r.ing)}</b></div><div class="kpi"><span>Gastado</span><b class="neg">${eurK(r.gas)}</b></div>${pp ? `<button class="kpi dark" data-act="porpagar"><span>Por pagar</span><b>${eurK(pp.total)}</b></button>` : `<div class="kpi dark"><span>Ahorro</span><b>${eurK(r.neto)}</b></div>`}</div>`}) + banner()
    + (S.buscar ? `<div class="search">${ic('search', 18, 2.2)}<label class="sr" for="mSearch">Buscar movimientos</label><input id="mSearch" type="search" placeholder="Buscar: súper, cena, BBVA…" value="${esc(S.q)}"></div>` : '')
    + `${r.sacado > 0 ? `<p class="banner" style="background:var(--warn-soft)">En ${mesNombre(ym)} has sacado <b>${eur(r.sacado)}</b> de tus ahorros.</p>` : ''}
@@ -1539,6 +1552,18 @@ function fijosHTML(){
       const pausa = r.activo === false, sub = r.tipo === 'traspaso' ? `${ctaNombre(r.desde)} → ${ctaNombre(r.hacia)}` : `${catNombre(r.cat)}, ${ctaNombre(r.cuenta)}`;
       return `<div class="mrow"><span class="mmain"><span class="mtitle">${esc(r.detalle || catNombre(r.cat))}</span><span class="mmeta"><span class="pill ${r.tipo}">${TIPO_L[r.tipo]}</span> ${esc(sub)}, ${r.variable ? `variable, hacia el día ${r.dia}` : `día ${r.dia}`}${pausa ? ', <b>en pausa</b>' : ''}</span><span class="rec-acts"><button class="link" data-act="edit-rec" data-id="${esc(r.id)}">Editar</button><button class="link" data-act="toggle-rec" data-id="${esc(r.id)}">${pausa ? 'Reanudar' : 'Pausar'}</button></span></span><span class="mamt ${r.tipo === 'ingreso' ? 'pos' : ''}">${r.tipo === 'gasto' ? eur(-r.importe) : r.tipo === 'ingreso' ? (r.variable ? '≈ ' : '') + eur(r.importe, {signo:true}) : eur(r.importe)}</span></div>`;
     }).join('')}</div></div>` : ''}</div>`;
+}
+/* Elegir mes: el año arriba y sus doce meses; solo se pueden tocar los que tienen datos en la app */
+function sheetMeses(){
+  const cur = ymOf(hoyISO()), sel = S.mes || cur, min = [ymOf(ventana()), inicioApp()].sort()[1], max = addMonths(cur, 1);
+  let y = Number(sel.slice(0, 4)); const yMin = Number(min.slice(0, 4)), yMax = Number(max.slice(0, 4));
+  const html = () => `<div class="mpick-y"><button type="button" class="rbtn" data-y="-1" aria-label="Año anterior" ${y <= yMin ? 'disabled' : ''}>${ic('left')}</button><b aria-live="polite">${y}</b><button type="button" class="rbtn" data-y="1" aria-label="Año siguiente" ${y >= yMax ? 'disabled' : ''}>${ic('right')}</button></div>
+    <div class="mpick-g">${MESES.map((n, i) => { const ym = `${y}-${pad(i + 1)}`, fuera = ym < min || ym > max; return `<button type="button" class="mcell ${ym === sel ? 'on' : ''} ${ym === cur ? 'hoy' : ''}" data-act="mes-ir" data-ym="${ym}" ${fuera ? 'disabled' : ''} ${ym === sel ? 'aria-current="true"' : ''}>${cap(n)}</button>`; }).join('')}</div>
+    ${sel !== cur ? `<button type="button" class="btn ghost wide" data-act="mes-ir" data-ym="${cur}">Volver a ${mesNombre(cur)}</button>` : ''}`;
+  openSheet('Elige un mes', `<div class="mpick">${html()}</div>`, root => {
+    const box = root.querySelector('.mpick');
+    box.addEventListener('click', e => { const b = e.target.closest('[data-y]'); if (!b || b.disabled) return; y += Number(b.dataset.y); box.innerHTML = html(); });
+  });
 }
 function sheetFijos(){ openSheet('Fijos de cada mes', fijosHTML()); S.sheetKind = 'fijos'; }
 
@@ -3153,6 +3178,8 @@ const ACT = {
   limpiar: () => { S.ftipo = ''; S.fcta = ''; S.fcat = ''; S.q = ''; S.buscar = false; render(); },
   fijos: () => sheetFijos(), porpagar: () => sheetFijos(),
   grupo: b => sheetGrupo(b.dataset.k),
+  'mes-elegir': () => sheetMeses(),
+  'mes-ir': b => { if (b.disabled) return; const cur = ymOf(hoyISO()), n = b.dataset.ym; S.mes = n === cur ? null : n; closeSheet(); render(); },
   mes: b => { const cur = ymOf(hoyISO()); const n = addMonths(S.mes || cur, Number(b.dataset.d)); if (n > addMonths(cur, 1)) return; S.mes = n === cur ? null : n; render(); },
   close: () => closeSheet(),
   'new-mov': () => S.cfg ? sheetMov() : sheetSetup(),
