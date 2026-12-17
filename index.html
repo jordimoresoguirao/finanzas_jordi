@@ -258,19 +258,42 @@ label.prow{cursor:pointer}
 .kpi span{font-size:13px;font-weight:600;color:var(--ink-3);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .kpi b{font-size:clamp(13.5px,4.3vw,19px);font-weight:800;letter-spacing:-.02em;font-variant-numeric:tabular-nums;white-space:nowrap}
 .kpi.dark{background:var(--inv-bg)} .kpi.dark span{color:var(--inv-mute)} .kpi.dark b{color:var(--inv-ink)}
-.fchips{display:flex;gap:8px;overflow-x:auto;scrollbar-width:none;padding:3px 3px 8px;margin:-3px -3px -8px}
+/* Movimientos: el mes a la izquierda, tres cifras sin cajas y la lista como una agenda (el número del día encima de los iconos) */
+.mnav{display:flex;align-items:center;gap:8px;margin-top:12px}
+.mnav h2{flex:1;min-width:0;font-size:clamp(19px,5.6vw,23px);font-weight:800;letter-spacing:-.025em;line-height:1.15}
+.mnav h2 small{display:block;font-size:12.5px;font-weight:600;color:var(--hero-mute);letter-spacing:0;margin-top:2px}
+.hdr .mnav .rbtn{width:36px;height:36px}
+.msum{margin-top:16px;display:grid;grid-template-columns:repeat(3,minmax(0,1fr))}
+.msum>*{display:grid;gap:3px;align-content:start;padding:0 12px;min-width:0;text-align:left;color:inherit}
+.msum>:first-child{padding-left:0}
+.msum>*+*{border-left:1px solid rgba(255,255,255,.14)}
+.msum span{display:flex;align-items:center;gap:1px;font-size:12.5px;font-weight:600;color:var(--hero-mute);white-space:nowrap}
+.msum b{font-size:clamp(17px,5.2vw,21px);font-weight:800;letter-spacing:-.02em;font-variant-numeric:tabular-nums;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:var(--hero-ink)}
+.msum b.pos{color:var(--hero-pos)} .msum b.neg{color:var(--hero-warn)}
+.msum button:active b{opacity:.7}
+.fchips{display:flex;gap:8px;overflow-x:auto;scrollbar-width:none;margin:-3px calc(-1 * max(16px,env(safe-area-inset-right,0px))) -6px calc(-1 * max(16px,env(safe-area-inset-left,0px)));padding:3px max(16px,env(safe-area-inset-right,0px)) 6px max(16px,env(safe-area-inset-left,0px))}
 .fchips::-webkit-scrollbar{display:none}
-.fchip{position:relative;flex:none;display:inline-flex;align-items:center;gap:7px;height:40px;padding:0 14px;border-radius:999px;background:var(--surface);box-shadow:none;font-weight:600;font-size:13px;color:var(--ink-2)}
+.fchips::after{content:"";flex:none;width:1px}
+.fchip{position:relative;flex:none;display:inline-flex;align-items:center;gap:6px;height:36px;padding:0 13px;border-radius:999px;background:var(--surface);box-shadow:none;font-weight:600;font-size:13px;color:var(--ink-2)}
 .fchip.on{background:var(--accent-soft);color:var(--accent)}
 .fchip select{position:absolute;inset:0;opacity:0;width:100%;height:100%;font-size:16px;cursor:pointer}
-.search input{width:100%;font:500 16px var(--f-body);padding:13px 20px;border-radius:999px;border:0;background:var(--surface);box-shadow:none;color:var(--ink)}
-.search input:focus{outline:2px solid var(--accent)}
-.dgroup{display:grid;gap:8px}
-.dayh{display:flex;justify-content:space-between;align-items:baseline;gap:10px;padding:2px 8px 0;font-weight:600;color:var(--ink-2);font-size:13px}
-.dayh b{font-variant-numeric:tabular-nums;font-weight:700}
-.daycard{padding:8px 18px}
-.daycard .rows>.row:first-child{padding-top:8px}
-.daycard .rows>.row:last-child{padding-bottom:8px}
+.search{position:relative}
+.search svg{position:absolute;left:14px;top:50%;transform:translateY(-50%);color:var(--ink-3);pointer-events:none}
+.search input{width:100%;font:500 16px var(--f-body);padding:11px 16px 11px 42px;border-radius:16px;border:0;background:var(--surface);box-shadow:none;color:var(--ink);-webkit-appearance:none;appearance:none}
+.search input:focus{outline:0;box-shadow:inset 0 0 0 1.5px var(--accent)}
+.fsum{padding:0 2px;font-size:13px;font-weight:600;color:var(--ink-2)}
+.fsum b{color:var(--ink);font-variant-numeric:tabular-nums}
+.dgroup{display:grid;gap:4px}
+.dayh{position:sticky;top:env(safe-area-inset-top,0px);z-index:4;display:grid;grid-template-columns:40px minmax(0,1fr) auto;column-gap:12px;align-items:baseline;background:var(--bg);margin:-6px calc(-1 * max(16px,env(safe-area-inset-right,0px))) 0 calc(-1 * max(16px,env(safe-area-inset-left,0px)));padding:8px calc(max(16px,env(safe-area-inset-right,0px)) + 18px) 6px calc(max(16px,env(safe-area-inset-left,0px)) + 18px)}
+.dayh .dn{font-size:22px;font-weight:800;letter-spacing:-.03em;line-height:1;text-align:center;font-variant-numeric:tabular-nums;color:var(--ink)}
+.dayh .dt{font-size:13.5px;font-weight:600;color:var(--ink-2);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.dayh b{font-size:13px;font-variant-numeric:tabular-nums;font-weight:700;color:var(--ink-2)}
+.dayh b.pos{color:var(--pos)} .dayh b.neg{color:var(--neg)}
+.daycard{padding:4px 18px}
+.daycard .rows>.row:first-child{padding-top:10px}
+.daycard .rows>.row:last-child{padding-bottom:10px}
+.daycard .r-t{white-space:normal;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;line-height:1.3}
+.r-v.tr{color:var(--ink-2);font-weight:700}
 
 /* Patrimonio */
 .pat{background:var(--pat);border-radius:30px;padding:20px 18px 14px;display:grid;gap:2px;text-align:center}
@@ -1143,19 +1166,29 @@ const vQuick = () => `<form id="fQuick" class="quick" autocomplete="off" novalid
 const emptyCfg = (t) => vTop(t, {sub:'Primero, deja tu app lista'}) + banner() + `<section class="card"><h2 class="big">Aún no has configurado tu app</h2><p class="muted">Son unos minutos: cuentas, nómina, préstamo, fijos y sobre semanal.</p><button class="btn primary" data-act="setup">Empezar</button></section>`;
 const vSinCfg = (t) => (S.def.cfg || S.mode !== 'db') ? emptyCfg(t) : vCargando();
 
+/* Los movimientos que crea un billete STBY llevan un título claro: de quién es y qué es cada uno */
+function stbyTitulo(m){
+  if (!m.stby) return '';
+  const t = S.stby.find(x => x.id === m.stby), per = (t?.persona || '').trim(); if (!per) return '';
+  const k = String(m.id).split('-')[1];
+  return k === 'p' ? `Billete de ${per}` : k === 'c' ? `Cobro de ${per}` : k === 'h' ? `Sobrante de ${per}` : k === 'i' ? `IRPF de ${per}` : '';
+}
+/* La tarjeta del sobre es donde va casi todo: no se repite en cada fila. Las demás cuentas sí se nombran */
+const ctaFila = id => id && id !== S.cfg?.sobre?.cuenta ? ctaNombre(id) : '';
 function movRow(m, o = {}){
-  const cm = ctasMap(); let title, sub, cls = '', amt, icon;
+  const cm = ctasMap(), st = stbyTitulo(m); let title, sub, cls = '', amt, icon;
   if (m.tipo === 'traspaso' && m.arrastre){
     title = m.detalle || 'Sobrante del sobre'; sub = `De la semana del ${fechaDM(m.arrastre)}`;
     icon = `<span class="ico tr">${ic('arrows')}</span>`; amt = eur(m.importe, {signo:true});
   } else if (m.tipo === 'traspaso'){
     const d = cm[m.desde], h = cm[m.hacia], sac = esAhorro(d) && !esAhorro(h) && !String(m.hacia).startsWith('deuda:');
-    title = m.detalle || `${ctaNombre(m.desde)} → ${ctaNombre(m.hacia)}`;
+    title = st || m.detalle || `${ctaNombre(m.desde)} → ${ctaNombre(m.hacia)}`;
     sub = (sac ? 'De ahorros: ' : '') + `${ctaNombre(m.desde)} → ${ctaNombre(m.hacia)}`;
-    icon = `<span class="ico ${sac ? 'al' : 'tr'}">${ic('arrows')}</span>`; amt = eur(m.importe); if (sac) cls = 'neg';
+    icon = `<span class="ico ${sac ? 'al' : 'tr'}">${ic('arrows')}</span>`; amt = eur(m.importe); cls = sac ? 'neg' : 'tr';
   } else {
-    title = m.detalle || catNombre(m.cat);
-    sub = o.sinCat ? (m.cuenta ? ctaNombre(m.cuenta) : '') : catNombre(m.cat) + (o.fecha ? '' : (m.cuenta ? ', ' + ctaNombre(m.cuenta) : ''));
+    const vuelo = st ? (S.stby.find(x => x.id === m.stby)?.detalle || '').trim() : '', cta = ctaFila(m.cuenta);
+    title = st || m.detalle || catNombre(m.cat);
+    sub = o.sinCat ? (m.cuenta ? ctaNombre(m.cuenta) : '') : (st ? 'STBY' + (vuelo ? ', ' + vuelo : '') : catNombre(m.cat)) + (o.fecha || !cta ? '' : ', ' + cta);
     icon = icoCat(m.cat, m.tipo === 'ingreso' ? 'in' : '');
     amt = m.tipo === 'gasto' ? eur(-m.importe) : eur(m.importe, {signo:true}); if (m.tipo === 'ingreso') cls = 'pos';
   }
@@ -1496,18 +1529,24 @@ function vMovimientos(){
   const r = resumenMes(ym, S.movs, cm), pp = ym >= cur ? porPagar(ym, hoy) : null;
   const groups = []; let g = null;
   for (const m of list){ if (!g || g.fecha !== m.fecha){ g = {fecha:m.fecha, items:[]}; groups.push(g); } g.items.push(m); }
-  const dayLabel = f => { const d = fromISO(f), base = `${d.getDate()} de ${MESES[d.getMonth()]}`; return f === hoy ? `Hoy, ${base}` : f === addDays(hoy, -1) ? `Ayer, ${base}` : `${cap(DIAS[d.getDay()])}, ${base}`; };
+  /* El día como en una agenda: el número grande y al lado Hoy, Ayer o el día de la semana. Si es de otro mes (la nómina que cuenta en este), se dice cuál */
+  const dayH = f => { const d = fromISO(f), n = f === hoy ? 'Hoy' : f === addDays(hoy, -1) ? 'Ayer' : cap(DIAS[d.getDay()]); return {n:d.getDate(), t: ymOf(f) !== ym && n !== 'Ayer' ? `${n} de ${MESES[d.getMonth()]}` : n}; };
   const net = items => r2(items.reduce((a,m) => a + (m.tipo === 'ingreso' ? m.importe : m.tipo === 'gasto' ? -m.importe : 0), 0));
   const chip = (id, label, opts, val) => { const s = opts.find(o => o[0] === val); return `<label class="fchip ${val ? 'on' : ''}"><span>${esc(val && s ? s[1] : label)}</span>${ic('down', 16, 2.2)}<select id="${id}" aria-label="${esc(label)}">${opts.map(([v,l]) => `<option value="${esc(v)}" ${v === val ? 'selected' : ''}>${esc(l)}</option>`).join('')}</select></label>`; };
   const ctaOpts = [['', 'Todas las cuentas'], ...ordenCuentas().map(c => [c.id, c.nombre])];
   const catOpts = [['', 'Todas las categorías'], ...S.cfg.categorias.filter(c => !c.oculta || c.id === S.fcat).map(c => [c.id, `${c.nombre}${c.tipo === 'ingreso' ? ' (ingreso)' : ''}`])];
   const filtros = !!(ft || S.fcta || S.fcat || q);
-  return vHdr({title:'Movimientos', acts:`<button class="rbtn ${S.buscar ? 'on' : ''}" data-act="buscar" aria-label="Buscar" aria-pressed="${!!S.buscar}">${ic('search')}</button>${btnOjo()}${btnAjustes()}`, body:`<div class="mesnav"><button class="rbtn" data-act="mes" data-d="-1" aria-label="Mes anterior" ${ym <= min ? 'disabled' : ''}>${ic('left')}</button><h2>${cap(mesAnyo(ym))}${ym === cur ? '<small>En curso</small>' : ym > cur ? '<small>El mes que viene</small>' : ''}</h2><button class="rbtn" data-act="mes" data-d="1" aria-label="Mes siguiente" ${ym >= max ? 'disabled' : ''}>${ic('right')}</button></div>
-   <div class="kpis"><div class="kpi"><span>Ingresado</span><b class="pos">${eurK(r.ing)}</b></div><div class="kpi"><span>Gastado</span><b class="neg">${eurK(r.gas)}</b></div>${pp ? `<button class="kpi dark" data-act="porpagar"><span>Por pagar</span><b>${eurK(pp.total)}</b></button>` : `<div class="kpi dark"><span>Ahorro</span><b>${eurK(r.neto)}</b></div>`}</div>`}) + banner()
-   + (S.buscar ? `<div class="search"><label class="sr" for="mSearch">Buscar movimientos</label><input id="mSearch" type="search" placeholder="Buscar: súper, cena, BBVA…" value="${esc(S.q)}"></div>` : '')
+  /* Con un filtro puesto, cuánto suma lo que ves */
+  const fsum = () => { const n = list.length, g = r2(list.reduce((a,m) => a + (m.tipo === 'gasto' ? m.importe : 0), 0)), i = r2(list.reduce((a,m) => a + (m.tipo === 'ingreso' ? m.importe : 0), 0));
+    const partes = [g ? `<b>${eur(g)}</b> en gastos` : '', i ? `<b>${eur(i)}</b> en ingresos` : ''].filter(Boolean);
+    return n ? `<p class="fsum">${n} ${n === 1 ? 'movimiento' : 'movimientos'}${partes.length ? ': ' + partes.join(' y ') : ''}</p>` : ''; };
+  const sumBody = `<div class="msum"><div><span>Ingresado</span><b class="pos">${eur(r.ing, {dec:0})}</b></div><div><span>Gastado</span><b class="neg">${eur(r.gas, {dec:0})}</b></div>${pp ? `<button data-act="porpagar"><span>Por pagar${ic('right', 15, 2.2)}</span><b>${eur(pp.total, {dec:0})}</b></button>` : `<div><span>Ahorro</span><b>${eur(r.neto, {dec:0})}</b></div>`}</div>`;
+  return vHdr({title:'Movimientos', acts:`<button class="rbtn ${S.buscar ? 'on' : ''}" data-act="buscar" aria-label="Buscar" aria-pressed="${!!S.buscar}">${ic('search')}</button>${btnOjo()}`, body:`<div class="mnav"><h2>${cap(mesAnyo(ym))}</h2><button class="rbtn" data-act="mes" data-d="-1" aria-label="Mes anterior" ${ym <= min ? 'disabled' : ''}>${ic('left')}</button><button class="rbtn" data-act="mes" data-d="1" aria-label="Mes siguiente" ${ym >= max ? 'disabled' : ''}>${ic('right')}</button></div>${sumBody}`}) + banner()
+   + (S.buscar ? `<div class="search">${ic('search', 18, 2.2)}<label class="sr" for="mSearch">Buscar movimientos</label><input id="mSearch" type="search" placeholder="Busca súper, cena, BBVA…" value="${esc(S.q)}"></div>` : '')
    + `${r.sacado > 0 ? `<p class="banner" style="background:var(--warn-soft)">En ${mesNombre(ym)} has sacado <b>${eur(r.sacado)}</b> de tus ahorros.</p>` : ''}
-   <div class="fchips"><button class="fchip" data-act="fijos">${ic('repeat', 17, 2)}<span>Fijos</span></button>${chip('fTipo', 'Tipo', [['', 'Todos los tipos'], ['gasto','Gastos'], ['ingreso','Ingresos'], ['traspaso','Traspasos']], ft)}${chip('fCta', 'Cuenta', ctaOpts, S.fcta || '')}${chip('fCat', 'Categoría', catOpts, S.fcat || '')}${filtros ? `<button class="fchip" data-act="limpiar">Quitar filtros</button>` : ''}</div>
-   ${groups.length ? groups.map(gr => { const n = net(gr.items); return `<div class="dgroup"><p class="dayh"><span>${dayLabel(gr.fecha)}</span><b class="${n > 0 ? 'pos' : n < 0 ? 'neg' : ''}">${n ? eur(n, {signo:true}) : ''}</b></p><section class="card daycard"><div class="rows">${gr.items.map(m => movRow(m)).join('')}</div></section></div>`; }).join('')
+   <div class="fchips">${chip('fTipo', 'Tipo', [['', 'Todos los tipos'], ['gasto','Gastos'], ['ingreso','Ingresos'], ['traspaso','Traspasos']], ft)}${chip('fCta', 'Cuenta', ctaOpts, S.fcta || '')}${chip('fCat', 'Categoría', catOpts, S.fcat || '')}${filtros ? `<button class="fchip" data-act="limpiar">Quitar filtros</button>` : ''}<button class="fchip" data-act="fijos">${ic('repeat', 17, 2)}<span>Fijos</span></button></div>
+   ${filtros ? fsum() : ''}
+   ${groups.length ? groups.map(gr => { const n = net(gr.items), h = dayH(gr.fecha); return `<div class="dgroup"><p class="dayh"><span class="dn">${h.n}</span><span class="dt">${h.t}</span><b class="${n > 0 ? 'pos' : n < 0 ? 'neg' : ''}">${n ? eur(n, {signo:true}) : ''}</b></p><section class="card daycard"><div class="rows">${gr.items.map(m => movRow(m)).join('')}</div></section></div>`; }).join('')
      : `<section class="card"><div class="empty">${ic('ring', 40, 1.6)}<p>${enMes.length ? 'Nada coincide con los filtros.' : `Aún no hay movimientos en ${mesNombre(ym)}.`}</p>${enMes.length ? '' : '<p class="muted">Toca el botón + para apuntar uno.</p>'}</div></section>`}`;
 }
 function fijosHTML(){
