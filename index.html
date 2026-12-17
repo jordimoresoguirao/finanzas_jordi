@@ -152,6 +152,11 @@ button.avatar{cursor:pointer}button.avatar:active{background:rgba(255,255,255,.2
 .hdr .tl{margin-top:16px}
 .hdr .mesnav{margin-top:8px}.hdr .mesnav h2 small{color:var(--hero-mute)}
 .hdr .kpis{margin-top:12px}
+/* En Movimientos, los tres recuadros son bajos: solo el nombre y la cifra */
+.hdr .kpis.bajos{gap:8px}
+.hdr .kpis.bajos .kpi{border-radius:16px;padding:8px 12px 9px;gap:0}
+.hdr .kpis.bajos .kpi span{font-size:12px}
+.hdr .kpis.bajos .kpi b{font-size:clamp(15px,4.6vw,18px)}
 .hdr .kpi{background:rgba(255,255,255,.08);box-shadow:none}.hdr .kpi span{color:var(--hero-mute)}
 .hdr .kpi b{color:var(--hero-ink)}.hdr .kpi b.pos{color:var(--hero-pos)}.hdr .kpi b.neg{color:var(--hero-warn)}
 .hdr .kpi.dark{background:rgba(255,255,255,.18)}.hdr .kpi.dark span{color:var(--hero-mute)}
@@ -258,13 +263,20 @@ label.prow{cursor:pointer}
 .kpi span{font-size:13px;font-weight:600;color:var(--ink-3);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .kpi b{font-size:clamp(13.5px,4.3vw,19px);font-weight:800;letter-spacing:-.02em;font-variant-numeric:tabular-nums;white-space:nowrap}
 .kpi.dark{background:var(--inv-bg)} .kpi.dark span{color:var(--inv-mute)} .kpi.dark b{color:var(--inv-ink)}
-.fchips{display:flex;gap:8px;overflow-x:auto;scrollbar-width:none;padding:3px 3px 8px;margin:-3px -3px -8px}
+.fchips{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
 .fchips::-webkit-scrollbar{display:none}
-.fchip{position:relative;flex:none;display:inline-flex;align-items:center;gap:7px;height:40px;padding:0 14px;border-radius:999px;background:var(--surface);box-shadow:none;font-weight:600;font-size:13px;color:var(--ink-2)}
+.fchip{position:relative;min-width:0;display:flex;align-items:center;justify-content:center;gap:4px;height:38px;padding:0 10px;border-radius:999px;background:var(--surface);box-shadow:none;font-weight:600;font-size:13px;color:var(--ink-2)}
+.fchip span{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.fchip svg{flex:none}
+.fres{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:0 4px;margin-top:-4px;font-size:13px;font-weight:600;color:var(--ink-2)}
+.fres b{color:var(--ink);font-variant-numeric:tabular-nums}
+.fres .link{flex:none}
 .fchip.on{background:var(--accent-soft);color:var(--accent)}
 .fchip select{position:absolute;inset:0;opacity:0;width:100%;height:100%;font-size:16px;cursor:pointer}
-.search input{width:100%;font:500 16px var(--f-body);padding:13px 20px;border-radius:999px;border:0;background:var(--surface);box-shadow:none;color:var(--ink)}
-.search input:focus{outline:2px solid var(--accent)}
+.search{position:relative;z-index:1;margin-top:2px}
+.search svg{position:absolute;left:16px;top:50%;transform:translateY(-50%);color:var(--ink-3);pointer-events:none}
+.search input{width:100%;font:500 16px var(--f-body);padding:11px 18px 11px 44px;border-radius:999px;border:0;background:var(--surface);box-shadow:none;color:var(--ink);-webkit-appearance:none;appearance:none}
+.search input:focus{outline:0;box-shadow:inset 0 0 0 2px var(--accent)}
 .dgroup{display:grid;gap:8px}
 .dayh{display:flex;justify-content:space-between;align-items:baseline;gap:10px;padding:2px 8px 0;font-weight:600;color:var(--ink-2);font-size:13px}
 .dayh b{font-variant-numeric:tabular-nums;font-weight:700}
@@ -1502,11 +1514,16 @@ function vMovimientos(){
   const ctaOpts = [['', 'Todas las cuentas'], ...ordenCuentas().map(c => [c.id, c.nombre])];
   const catOpts = [['', 'Todas las categorías'], ...S.cfg.categorias.filter(c => !c.oculta || c.id === S.fcat).map(c => [c.id, `${c.nombre}${c.tipo === 'ingreso' ? ' (ingreso)' : ''}`])];
   const filtros = !!(ft || S.fcta || S.fcat || q);
+  /* Con un filtro o una búsqueda: cuántos salen, cuánto suman y el botón para quitarlos */
+  const fres = () => { const n = list.length, g = r2(list.reduce((a,m) => a + (m.tipo === 'gasto' ? m.importe : 0), 0)), i = r2(list.reduce((a,m) => a + (m.tipo === 'ingreso' ? m.importe : 0), 0));
+    const suma = [g ? `<b>${eur(g)}</b> en gastos` : '', i ? `<b>${eur(i)}</b> en ingresos` : ''].filter(Boolean).join(' y ');
+    return `<div class="fres"><span>${n ? `${n} ${n === 1 ? 'movimiento' : 'movimientos'}${suma ? ': ' + suma : ''}` : 'Ninguno'}</span><button class="link" data-act="limpiar">Quitar filtros</button></div>`; };
   return vHdr({title:'Movimientos', acts:`<button class="rbtn ${S.buscar ? 'on' : ''}" data-act="buscar" aria-label="Buscar" aria-pressed="${!!S.buscar}">${ic('search')}</button>${btnOjo()}${btnAjustes()}`, body:`<div class="mesnav"><button class="rbtn" data-act="mes" data-d="-1" aria-label="Mes anterior" ${ym <= min ? 'disabled' : ''}>${ic('left')}</button><h2>${cap(mesAnyo(ym))}${ym === cur ? '<small>En curso</small>' : ym > cur ? '<small>El mes que viene</small>' : ''}</h2><button class="rbtn" data-act="mes" data-d="1" aria-label="Mes siguiente" ${ym >= max ? 'disabled' : ''}>${ic('right')}</button></div>
-   <div class="kpis"><div class="kpi"><span>Ingresado</span><b class="pos">${eurK(r.ing)}</b></div><div class="kpi"><span>Gastado</span><b class="neg">${eurK(r.gas)}</b></div>${pp ? `<button class="kpi dark" data-act="porpagar"><span>Por pagar</span><b>${eurK(pp.total)}</b></button>` : `<div class="kpi dark"><span>Ahorro</span><b>${eurK(r.neto)}</b></div>`}</div>`}) + banner()
-   + (S.buscar ? `<div class="search"><label class="sr" for="mSearch">Buscar movimientos</label><input id="mSearch" type="search" placeholder="Buscar: súper, cena, BBVA…" value="${esc(S.q)}"></div>` : '')
+   <div class="kpis bajos"><div class="kpi"><span>Ingresado</span><b class="pos">${eurK(r.ing)}</b></div><div class="kpi"><span>Gastado</span><b class="neg">${eurK(r.gas)}</b></div>${pp ? `<button class="kpi dark" data-act="porpagar"><span>Por pagar</span><b>${eurK(pp.total)}</b></button>` : `<div class="kpi dark"><span>Ahorro</span><b>${eurK(r.neto)}</b></div>`}</div>`}) + banner()
+   + (S.buscar ? `<div class="search">${ic('search', 18, 2.2)}<label class="sr" for="mSearch">Buscar movimientos</label><input id="mSearch" type="search" placeholder="Buscar: súper, cena, BBVA…" value="${esc(S.q)}"></div>` : '')
    + `${r.sacado > 0 ? `<p class="banner" style="background:var(--warn-soft)">En ${mesNombre(ym)} has sacado <b>${eur(r.sacado)}</b> de tus ahorros.</p>` : ''}
-   <div class="fchips"><button class="fchip" data-act="fijos">${ic('repeat', 17, 2)}<span>Fijos</span></button>${chip('fTipo', 'Tipo', [['', 'Todos los tipos'], ['gasto','Gastos'], ['ingreso','Ingresos'], ['traspaso','Traspasos']], ft)}${chip('fCta', 'Cuenta', ctaOpts, S.fcta || '')}${chip('fCat', 'Categoría', catOpts, S.fcat || '')}${filtros ? `<button class="fchip" data-act="limpiar">Quitar filtros</button>` : ''}</div>
+   <div class="fchips">${chip('fTipo', 'Tipo', [['', 'Todos los tipos'], ['gasto','Gastos'], ['ingreso','Ingresos'], ['traspaso','Traspasos']], ft)}${chip('fCta', 'Cuenta', ctaOpts, S.fcta || '')}${chip('fCat', 'Categoría', catOpts, S.fcat || '')}</div>
+   ${filtros ? fres() : ''}
    ${groups.length ? groups.map(gr => { const n = net(gr.items); return `<div class="dgroup"><p class="dayh"><span>${dayLabel(gr.fecha)}</span><b class="${n > 0 ? 'pos' : n < 0 ? 'neg' : ''}">${n ? eur(n, {signo:true}) : ''}</b></p><section class="card daycard"><div class="rows">${gr.items.map(m => movRow(m)).join('')}</div></section></div>`; }).join('')
      : `<section class="card"><div class="empty">${ic('ring', 40, 1.6)}<p>${enMes.length ? 'Nada coincide con los filtros.' : `Aún no hay movimientos en ${mesNombre(ym)}.`}</p>${enMes.length ? '' : '<p class="muted">Toca el botón + para apuntar uno.</p>'}</div></section>`}`;
 }
