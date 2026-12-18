@@ -3088,6 +3088,31 @@ async function subirTickets(){
     }
   } catch(e){ console.warn(e); } finally { subiendoTickets = false; }
 }
+/* Fotos que se han quedado en GitHub sin ningún gasto (por ejemplo, si cerraste la app justo después de quitarla, antes de que se borrara).
+   Se mira después de sincronizar, como mucho una vez por hora. Para no borrar nada por error, una foto solo se borra si ya estaba sin gasto
+   en la revisión anterior, hace más de una hora: así da tiempo a que otro dispositivo suba sus datos o a que le des a «Deshacer». */
+let revisandoTickets = false;
+async function limpiarHuerfanos(){
+  if (revisandoTickets || !conSync() || !S.movs.length) return;
+  const ahora = Date.now(), HORA = 3600e3; if (ahora - (Number(local.leer('tickets-revision')) || 0) < HORA) return;
+  revisandoTickets = true; local.escribir('tickets-revision', ahora);
+  const repo = S.sync.repo, url = ruta => `/repos/${repo}/contents/${ruta}`, lista = async ruta => { try { const r = await gh(url(ruta)); return Array.isArray(r) ? r : []; } catch(e){ if (e.code === 'no-existe') return []; throw e; } };
+  try {
+    const fotos = [];
+    for (const d of await lista('tickets')) if (d.type === 'dir' && /^\d{4}-\d{2}$/.test(d.name))
+      for (const f of await lista(`tickets/${d.name}`)) if (f.type === 'file' && /\.jpg$/i.test(f.name)) fotos.push({ruta:`tickets/${d.name}/${f.name}`, sha:f.sha});
+    const antes = local.leer('tickets-sin-gasto') || {}, ahoraSin = {}, pend = new Set(ticketsPend().map(x => x.ruta));
+    for (const f of fotos){
+      if (usaTicket(f.ruta) || pend.has(f.ruta)) continue;
+      if (antes[f.ruta] && ahora - antes[f.ruta] >= HORA && !usaTicket(f.ruta)){
+        try { await gh(url(f.ruta), {method:'DELETE', body:{message:`Ticket sin gasto borrado ${f.ruta.split('/').pop()}`, sha:f.sha}}); await fotosDB.del(f.ruta).catch(() => {}); fotosVistas.delete(f.ruta); continue; }
+        catch(e){ if (e.code === 'no-existe') continue; console.warn(e); }
+      }
+      ahoraSin[f.ruta] = antes[f.ruta] || ahora;
+    }
+    local.escribir('tickets-sin-gasto', ahoraSin);
+  } catch(e){ console.warn(e); } finally { revisandoTickets = false; }
+}
 /* Ver el ticket en grande, por encima del formulario; tocar la foto la amplía */
 function verTicket(src){
   const v = $('#visor'); v.innerHTML = `<button type="button" class="visor-x" aria-label="Cerrar">${ic('cerrar', 22, 2.2)}</button><img src="${src}" alt="Foto del ticket">`; v.hidden = false; v.classList.remove('zoom'); v.scrollTop = 0;
@@ -3145,7 +3170,7 @@ async function sincronizarYa(){
       if (estable(M) !== estable(R) && !(vacia(M) && !rem.sha)){ estadoSync({estado:'subiendo'}); const w = await ghEscribir(aCopia(M), rem.sha); if (w.conflicto) continue; sha = w.sha; }
       local.escribir('sync-base', aCopia(M));
       estadoSync({estado:'ok', sha, ultima:new Date().toISOString(), error:null});
-      subirTickets();
+      subirTickets().then(limpiarHuerfanos);
       return;
     }
     throw ghError('conflicto');
