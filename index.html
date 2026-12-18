@@ -614,6 +614,21 @@ body.locked{overflow:hidden}
 .tk-acts .tk-quitar{color:var(--neg)}
 .tk-ic{display:inline-flex;vertical-align:-2px;margin-right:4px;color:var(--accent)}
 /* Compras */
+:root{--cp-comida:#257de0;--cp-bebida:#f47230;--cp-limpieza:#00b894;--cp-higiene:#f2a600;--cp-hogar:#ee7fac;--cp-mascotas:#008a17;--cp-bolsa:#6a4ce2;--cp-otros:#9AA39E}
+@media (prefers-color-scheme: dark){:root:not([data-theme="light"]){--cp-comida:#338ced;--cp-bebida:#e76624;--cp-limpieza:#00a888;--cp-higiene:#d28e05;--cp-hogar:#e24d8b;--cp-mascotas:#0aac23;--cp-bolsa:#9887ef;--cp-otros:#6B7570}}
+:root[data-theme="dark"]{--cp-comida:#338ced;--cp-bebida:#e76624;--cp-limpieza:#00a888;--cp-higiene:#d28e05;--cp-hogar:#e24d8b;--cp-mascotas:#0aac23;--cp-bolsa:#9887ef;--cp-otros:#6B7570}
+.reparto{display:flex;align-items:center;gap:14px;margin-top:6px}
+.dona{position:relative;flex:none;width:clamp(104px,30vw,128px)}
+.dona svg{display:block;width:100%;height:auto}
+.dona-c{position:absolute;inset:0;display:grid;place-items:center;font-size:14px;font-weight:800;letter-spacing:-.02em;font-variant-numeric:tabular-nums;white-space:nowrap}
+.reparto .rows{flex:1;min-width:0}
+.reparto .row{padding:6px 0;gap:8px}
+.reparto .r-t{font-size:13.5px}
+.reparto .r-v{font-size:13.5px}
+.r-pct{flex:none;width:34px;text-align:right;font-size:12px;font-weight:600;color:var(--ink-3);font-variant-numeric:tabular-nums;white-space:nowrap}
+@media (max-width:359px){.reparto{flex-direction:column;align-items:stretch;gap:8px}.dona{width:128px;align-self:center}}
+.sw{flex:none;width:12px;height:12px;border-radius:4px}
+.reparto-dto{margin:2px 0 0;font-size:13px;color:var(--ink-2)}
 .csearch{margin:2px 0 4px}.csearch input{background:var(--surface-2)}
 .pstats{display:grid;grid-template-columns:repeat(auto-fit,minmax(92px,1fr));gap:8px}
 .pstats>div{background:var(--surface-2);border-radius:16px;padding:10px 12px;display:grid;gap:2px}
@@ -2011,6 +2026,18 @@ function productosCompras(lect){
 const alPeso = c => c.unidad === 'kg' && c.tamano === 1 && !Number.isInteger(c.cantidad), precioTxt = c => alPeso(c) ? `${eur(c.precio)}/kg` : eur(c.precio);
 const precioUd = c => c.porUnidad && UDS[c.unidad] && !alPeso(c) ? `${eur(c.porUnidad)}/${UDS[c.unidad]}` : '';
 const difPrecio = e => Math.abs(e.dif) >= 0.01 ? `<span class="${e.dif > 0 ? 'neg' : 'pos'}">${e.dif > 0 ? '▲' : '▼'} ${eur(Math.abs(e.dif))}</span>` : '';
+/* Reparto del mes por tipo de producto: un anillo con el total en medio y, a su lado, cada tipo con su color, su importe y su %.
+   Cada tipo tiene siempre su color y su sitio en el anillo (no cambian con los importes) */
+const ORDEN_PROD = ['comida', 'bebida', 'limpieza', 'higiene', 'hogar', 'mascotas', 'bolsa', 'otros'];
+function repartoCompras(porGrupo, tot){
+  const partes = ORDEN_PROD.map(g => [g, porGrupo[g] || 0]).filter(([, v]) => v >= 0.005), suma = partes.reduce((a, [, v]) => a + v, 0), dto = porGrupo.descuento || 0;
+  if (!partes.length) return '';
+  const pct = v => Math.round(v / suma * 100), pctTxt = v => v / suma < 0.005 ? '<1 %' : pct(v) + ' %', R = 50, C = 2 * Math.PI * R, hueco = partes.length > 1 ? 2.5 : 0; let ac = 0;
+  const arcos = partes.map(([g, v]) => { const l = v / suma * C, a = `<circle cx="70" cy="70" r="${R}" fill="none" stroke="var(--cp-${g})" stroke-width="16" stroke-dasharray="${Math.max(l - hueco, 0.8).toFixed(2)} ${C.toFixed(2)}" stroke-dashoffset="${(-ac).toFixed(2)}" transform="rotate(-90 70 70)"><title>${TIPO_PROD[g]}: ${eur(v)} (${pctTxt(v)})</title></circle>`; ac += l; return a; }).join('');
+  const fila = (g, v) => `<div class="row"><i class="sw" style="background:var(--cp-${g})"></i><span class="r-main"><span class="r-t">${TIPO_PROD[g]}</span></span><span class="r-v">${eur(v)}</span><span class="r-pct">${pctTxt(v)}</span></div>`;
+  return `<div class="reparto"><div class="dona"><svg viewBox="0 0 140 140" role="img" aria-label="${esc('Reparto: ' + partes.map(([g, v]) => `${TIPO_PROD[g]} ${pctTxt(v)}`).join(', '))}">${arcos}</svg><b class="dona-c">${eur(tot, {dec: tot >= 1000 ? 0 : 2})}</b></div>
+    <div class="rows">${partes.map(([g, v]) => fila(g, v)).join('')}</div></div>${dto <= -0.005 ? `<p class="reparto-dto">Descuentos: <b class="pos">${eur(dto)}</b>, ya restados del total.</p>` : ''}`;
+}
 function comprasHTML(){
   cargarCompras();
   const vacio = (t, s) => `<section class="card"><div class="empty">${ic('cart', 40, 1.6)}<p>${t}</p>${s ? `<p class="muted">${s}</p>` : ''}</div></section>`;
@@ -2023,11 +2050,10 @@ function comprasHTML(){
   /* El mes: lo gastado por tipo de producto y sus tickets */
   const delMes = lect.filter(x => ymOf(x.fecha) === ym), sup = S.movs.filter(m => m.tipo === 'gasto' && m.cat === 'super' && ymOf(m.fecha) === ym).length;
   const porGrupo = {}; for (const x of delMes) for (const p of x.l.productos){ const g = TIPO_PROD[p.grupo] ? p.grupo : 'otros'; porGrupo[g] = r2((porGrupo[g] || 0) + (Number(p.importe) || 0)); }
-  const grupos = Object.entries(porGrupo).filter(([g, v]) => Math.abs(v) >= 0.005).sort((a, b) => b[1] - a[1]), gmax = Math.max(1, ...grupos.map(([, v]) => v));
   const tot = r2(delMes.reduce((a, x) => a + (Number(x.l.total) || 0), 0));
-  const mes = delMes.length ? `<section class="card"><div class="card-h"><h2>Lo comprado en ${mesNombre(ym)}</h2><span class="num"><b>${eur(tot)}</b></span></div>
+  const mes = delMes.length ? `<section class="card"><h2>Lo comprado en ${mesNombre(ym)}</h2>
     <p class="muted">${delMes.length} ${delMes.length === 1 ? 'ticket leído' : 'tickets leídos'}${sup > delMes.length ? ` de ${sup} compras de Supermercado: el resto no tiene foto del ticket` : ''}.</p>
-    <div class="rows">${grupos.map(([g, v]) => `<div class="row grp"><span class="r-main"><span class="grp-top"><span class="r-t">${TIPO_PROD[g]}</span><span class="r-v ${v < 0 ? 'pos' : ''}">${eur(v)}</span></span>${v > 0 ? `<span class="gbar"><i style="width:${(v / gmax * 100).toFixed(1)}%"></i></span>` : ''}</span></div>`).join('')}</div></section>
+    ${repartoCompras(porGrupo, tot)}</section>
     <section class="card"><h2>Tickets de ${mesNombre(ym)}</h2><div class="rows">${delMes.map(x => { const n = x.l.productos.filter(p => p.grupo !== 'descuento').length, dif = x.l.total != null && Math.abs(x.l.total - x.m.importe) >= 0.005;
       return `<button class="row" data-act="edit-mov" data-id="${esc(x.m.id)}">${icoCat(x.m.cat)}<span class="r-main"><span class="r-t">${esc(x.l.tienda || x.m.detalle || 'Ticket')}</span><span class="r-s">${cap(fechaCorta(x.fecha))} · ${n} ${n === 1 ? 'producto' : 'productos'}</span></span><span class="r-v">${eur(x.l.total ?? x.m.importe)}${dif ? `<small class="neg">anotado ${eur(x.m.importe)}</small>` : ''}</span></button>`; }).join('')}</div></section>`
     : `<section class="card"><div class="empty">${ic('cart', 40, 1.6)}<p>No hay tickets leídos en ${mesNombre(ym)}</p>${sup ? `<p class="muted">Tienes ${sup} ${sup === 1 ? 'compra' : 'compras'} de Supermercado sin foto del ticket.</p>` : ''}</div></section>`;
