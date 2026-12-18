@@ -1,0 +1,9 @@
+{
+  "name": "lector-tickets",
+  "private": true,
+  "type": "module",
+  "description": "Lee con Claude las fotos de los tickets y guarda lo leído en compras.json",
+  "dependencies": {
+    "@anthropic-ai/sdk": "1.22.0"
+  }
+}

@@ -613,6 +613,20 @@ body.locked{overflow:hidden}
 .tk-acts{display:flex;gap:18px;margin-top:6px}
 .tk-acts .tk-quitar{color:var(--neg)}
 .tk-ic{display:inline-flex;vertical-align:-2px;margin-right:4px;color:var(--accent)}
+.lee{display:grid;gap:6px;margin-top:4px;padding:12px 14px;border-radius:14px;background:var(--surface-2)}
+.lee .note{font-size:12.5px}
+.lee-cab{display:flex;flex-wrap:wrap;align-items:baseline;justify-content:space-between;gap:2px 10px;font-size:13px}
+.lee-cab span{color:var(--ink-2)}
+.lee-dif{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:4px 12px}
+.lee-dif .link{font-size:12.5px}
+.lee-lista summary{cursor:pointer;color:var(--accent);font-weight:700;font-size:13px;padding:4px 0}
+.lee-lista ul{list-style:none;margin:4px 0 0;padding:0;display:grid}
+.lee-lista li{display:flex;justify-content:space-between;align-items:baseline;gap:12px;padding:8px 0;border-top:1px solid var(--line);font-size:13px}
+.lee-lista li>span:first-child{display:grid;gap:1px;min-width:0}
+.lee-lista li b{font-weight:600}
+.lee-lista li small{font-size:11.5px;color:var(--ink-3)}
+.lee-lista li .num{flex:none;font-weight:600}
+.lee-lista li.lee-dto .num{color:var(--good)}
 .visor{position:fixed;inset:0;z-index:80;background:#0B100D;overflow:auto;display:flex;padding:calc(env(safe-area-inset-top,0px) + 64px) 14px calc(env(safe-area-inset-bottom,0px) + 24px);overscroll-behavior:contain}
 .visor img{margin:auto;max-width:100%;height:auto;border-radius:6px;cursor:zoom-in;background:#fff}
 .visor.zoom img{max-width:none;width:230%;cursor:zoom-out}
@@ -2139,7 +2153,7 @@ function sheetMov(m, pre = {}){
     <div class="grid2" id="mTrasWrap"><div class="fld"><label for="mDesde">Desde</label><select id="mDesde">${optsCuentas()}</select></div><div class="fld"><label for="mHacia">Hacia</label><select id="mHacia">${optsCuentas(true)}</select></div><p class="note full" id="mTrasNote"></p></div>
     <div class="fld"><label for="mDetalle">Detalle <i>(opcional)</i></label><input id="mDetalle" autocomplete="off" placeholder="Ej: compra del finde" value="${esc(v('detalle'))}"></div>
     <div class="fld"><label for="mFecha">Fecha</label><input type="date" id="mFecha" value="${esc(v('fecha', hoyISO()))}"></div>
-    <div class="fld" id="mTkW"><span class="lbl">Ticket <i>(opcional)</i></span><div id="mTk"></div><input type="file" id="mTkIn" accept="image/*" hidden></div>
+    <div class="fld" id="mTkW"><span class="lbl">Ticket <i>(opcional)</i></span><div id="mTk"></div><div id="mTkLee" class="lee" hidden></div><input type="file" id="mTkIn" accept="image/*" hidden></div>
     <div class="fld" id="mMesW"><span class="lbl">Cuenta en el mes de</span><div class="seg" id="mMes" role="group" aria-label="Mes en que cuenta"><button type="button" data-o="-1"></button><button type="button" data-o="0"></button><button type="button" data-o="1"></button></div><span class="note">Si es la nómina del mes siguiente, o la del anterior, elige ese mes: contará en sus números.</span></div>
     <p class="note" id="mBaseNote" hidden></p>
     ${!edit ? '<label class="check"><input type="checkbox" id="mRepite"><span>Se repite todos los meses este mismo día</span></label>' : m.rec ? '<p class="note">Viene de un fijo mensual. Si lo cambias, solo cambia el de este mes.</p>' : ''}
@@ -2178,24 +2192,62 @@ function sheetMov(m, pre = {}){
     };
     /* Foto del ticket: la de antes (ruta), una nueva (blob) o quitada */
     const tk = {ruta: m?.ticket || null, blob:null, quitar:false, url:null, cargando:false, error:''};
+    /* La ventana es la misma para todo: lo que llega tarde solo se pinta si sigue abierto este gasto */
+    const cajaTk = q('#mTk'), vivo = () => cajaTk.isConnected;
     /* El ticket solo se pide en Supermercado; si ya hay una foto puesta se sigue viendo, para poder quitarla */
     const tkVis = () => { q('#mTkW').hidden = !(st.tipo === 'gasto' && (st.cat === 'super' || tk.blob || (tk.ruta && !tk.quitar))); };
     const tkPinta = () => { const box = q('#mTk'), hay = tk.blob || (tk.ruta && !tk.quitar);
-      if (!hay){ box.innerHTML = `<button type="button" class="tk-add" id="tkAdd">${ic('camara', 20, 1.9)}<span>Añadir foto del ticket</span></button>${tk.error ? `<p class="note warn">${esc(tk.error)}</p>` : ''}`; return; }
+      if (!hay){ box.innerHTML = `<button type="button" class="tk-add" id="tkAdd">${ic('camara', 20, 1.9)}<span>Añadir foto del ticket</span></button>${tk.error ? `<p class="note warn">${esc(tk.error)}</p>` : ''}`; tkLee(); return; }
       const pie = tk.blob ? `${Math.max(1, Math.round(tk.blob.size / 1024))} KB${tk.ruta ? ', sustituye a la de antes' : ''}` : tk.cargando ? 'Descargando la foto de GitHub…' : tk.error || (ticketPendiente(tk.ruta) ? 'En este dispositivo hasta que se suba a GitHub' : S.sync?.token ? 'Guardado en tu GitHub' : 'Guardado en este dispositivo');
       box.innerHTML = `<div class="tk"><button type="button" class="tk-thumb" id="tkVer" aria-label="Ver el ticket en grande" ${tk.url ? '' : 'disabled'}>${tk.url ? `<img src="${tk.url}" alt="">` : ic('recibo', 24, 1.8)}</button><div class="tk-info"><b>${tk.blob ? 'Foto lista para guardar' : 'Ticket guardado'}</b><span>${esc(pie)}</span><span class="tk-acts"><button type="button" class="link" id="tkCambiar">Cambiar</button><button type="button" class="link tk-quitar" id="tkQuitar">Quitar</button></span></div></div>`;
-      const im = box.querySelector('#tkVer img'); if (im) im.addEventListener('error', tkFallo, {once:true}); };
+      const im = box.querySelector('#tkVer img'); if (im) im.addEventListener('error', tkFallo, {once:true}); tkLee(); };
     const tkUrl = b => { if (tk.url) URL.revokeObjectURL(tk.url); tk.url = b ? URL.createObjectURL(b) : null; };
     const tkCarga = deNuevo => { tk.cargando = true; tk.error = '';
-      fotoTicket(tk.ruta, deNuevo).then(b => { tk.cargando = false; if (b) tkUrl(b); else tk.error = S.sync?.token ? 'La foto aún no está en GitHub: se subirá desde el dispositivo donde la hiciste.' : 'La foto está en otro dispositivo. Conecta GitHub para verla aquí.'; if (root.isConnected) tkPinta(); })
-        .catch(() => { tk.cargando = false; tk.error = 'No se ha podido descargar la foto. Revisa la conexión.'; if (root.isConnected) tkPinta(); }); };
+      fotoTicket(tk.ruta, deNuevo).then(b => { tk.cargando = false; if (b) tkUrl(b); else tk.error = S.sync?.token ? 'La foto aún no está en GitHub: se subirá desde el dispositivo donde la hiciste.' : 'La foto está en otro dispositivo. Conecta GitHub para verla aquí.'; if (vivo()) tkPinta(); })
+        .catch(() => { tk.cargando = false; tk.error = 'No se ha podido descargar la foto. Revisa la conexión.'; if (vivo()) tkPinta(); }); };
     /* La imagen no se puede mostrar: se olvida la copia que había y se descarga otra vez de GitHub (una vez); si tampoco, se avisa */
     const tkFallo = () => { tkUrl(null);
       if (tk.blob){ tk.blob = null; tk.error = 'No se ha podido leer esa foto. Prueba con otra o hazla de nuevo.'; tkPinta(); return; }
       fotosVistas.delete(tk.ruta); const pend = ticketPendiente(tk.ruta);
       if (tk.reintento || pend || !S.sync?.token){ tk.error = pend ? 'No se ha podido abrir la foto guardada en este dispositivo.' : 'No se ha podido abrir la foto. Vuelve a intentarlo en un rato.'; tkPinta(); return; }
       tk.reintento = true; fotosDB.del(tk.ruta).catch(() => {}); tkCarga(true); tkPinta(); };
+    /* Lo que el lector ha sacado de la foto, debajo de ella. Solo si el lector está puesto (hay compras.json) */
+    const UD = {l:'L', kg:'kg', u:'u'}, num = (n, d = 3) => new Intl.NumberFormat('es-ES', {maximumFractionDigits:d}).format(n);
+    let tkSondeos = 0, tkSondeoT = 0;
+    const tkSondeo = () => { if (tkSondeoT || tkSondeos >= 15) return;
+      tkSondeoT = setTimeout(() => { tkSondeoT = 0; if (!vivo()) return; tkSondeos++; cargarCompras(true).then(() => vivo() && tkLee()); }, 20e3); };
+    const tkLinea = p => { const imp = eur(p.importe), cant = Number(p.cantidad) || 1, alPeso = p.unidad === 'kg' && p.tamano === 1 && !Number.isInteger(cant);
+      const sub = [alPeso ? `${num(cant)} kg × ${eur(p.precioUnidad)}/kg` : cant !== 1 ? `${num(cant)} × ${eur(p.precioUnidad)}` : '', !alPeso && p.porUnidad && UD[p.unidad] ? `${eur(p.porUnidad)}/${UD[p.unidad]}` : ''].filter(Boolean).join(' · ');
+      return `<li${p.importe < 0 ? ' class="lee-dto"' : ''}><span><b>${esc(p.nombre || p.texto)}</b>${sub ? `<small>${esc(sub)}</small>` : ''}</span><span class="num">${imp}</span></li>`; };
+    const tkLectura = l => { const ps = Array.isArray(l.productos) ? l.productos : [], n = ps.filter(p => p.grupo !== 'descuento').length, imp = parseImporte(q('#mImporte').value);
+      let h = `<p class="lee-cab"><b>Leído del ticket</b><span>${esc([l.tienda, n ? `${n} producto${n === 1 ? '' : 's'}` : '', l.total != null ? eur(l.total) : ''].filter(Boolean).join(' · '))}</span></p>`;
+      if (!l.legible) h += `<p class="note warn">No se ha podido leer bien.${l.nota ? ' ' + esc(l.nota) : ''}</p>`;
+      else if (l.nota) h += `<p class="note">${esc(l.nota)}</p>`;
+      if (l.total != null && imp > 0){
+        if (Math.abs(l.total - imp) < 0.005) h += `<p class="note good">✓ Cuadra con lo que has anotado</p>`;
+        else h += `<p class="note warn lee-dif"><span>El ticket dice ${eur(l.total)} y has anotado ${eur(imp)}.</span><button type="button" class="link" id="tkPoner">Poner ${eur(l.total)}</button></p>`;
+      }
+      if (l.legible && l.cuadraTicket === false && l.suma != null && l.total != null) h += `<p class="note">Los productos suman ${eur(l.suma)}: puede que alguno no se haya leído bien.</p>`;
+      if (ps.length) h += `<details class="lee-lista"><summary>Ver ${n === ps.length ? `los ${ps.length} productos` : 'los productos'}</summary><ul>${ps.map(tkLinea).join('')}</ul></details>`;
+      return h; };
+    const tkLee = () => { const box = q('#mTkLee'), c = comprasLocal(); let h = '';
+      if (c?.datos){
+        if (tk.blob) h = `<p class="note">Cuando la guardes, se leerán los productos y los precios del ticket.</p>`;
+        else if (tk.ruta && !tk.quitar){ const l = c.datos.tickets?.[tk.ruta];
+          if (ticketPendiente(tk.ruta)) h = `<p class="note">Los productos se leerán cuando la foto llegue a GitHub.</p>`;
+          else if (!l){ const hecha = parseInt(/-([0-9a-z]+)\.jpg$/.exec(tk.ruta)?.[1] || '0', 36), reciente = Date.now() - hecha < 30 * 60e3;
+            h = `<p class="note">${reciente ? 'Leyendo los productos del ticket… Suele tardar un par de minutos.' : 'Los productos aún no se han leído. Si no aparecen en un rato, se volverá a intentar esta noche.'}</p>`; tkSondeo(); }
+          else if (l.error) h = `<p class="note warn">No se han podido leer los productos: ${esc(l.error)}.${(l.intentos || 0) < 3 ? ' Se volverá a intentar.' : ''}</p>`;
+          else h = tkLectura(l);
+        }
+      }
+      const abierto = box.querySelector('details')?.open; box.innerHTML = h; box.hidden = !h; if (abierto && box.querySelector('details')) box.querySelector('details').open = true; };
+    q('#mTkLee').addEventListener('click', e => { if (!e.target.closest('#tkPoner')) return; const l = tk.ruta && lecturaDe(tk.ruta); if (l?.total == null) return; q('#mImporte').value = fmtIn(l.total); tkLee(); });
+    q('#mImporte').addEventListener('input', tkLee);
+    const alCambiarTk = () => { if (!vivo()){ document.removeEventListener('tickets', alCambiarTk); return; } tkPinta(); };
+    document.addEventListener('tickets', alCambiarTk);
     if (tk.ruta) tkCarga(false);
+    if (tk.ruta) cargarCompras();
     q('#mTk').addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return;
       if (b.id === 'tkAdd' || b.id === 'tkCambiar') q('#mTkIn').click();
       else if (b.id === 'tkQuitar'){ tk.blob = null; tk.quitar = true; tk.error = ''; tkUrl(null); tkPinta(); }
@@ -3085,6 +3137,7 @@ async function subirTickets(){
         if (b){ if (usaTicket(t.ruta)) fotosVistas.set(t.ruta, b); await fotosDB.del(t.ruta).catch(() => {}); }
       } else { const sha = await existe(t.ruta); if (sha) await gh(url(t.ruta), {method:'DELETE', body:{message:'Ticket borrado', sha}}); }
       local.escribir('tickets-pend', ticketsPend().filter(x => !(x.ruta === t.ruta && x.op === t.op)));
+      document.dispatchEvent(new Event('tickets'));
     }
   } catch(e){ console.warn(e); } finally { subiendoTickets = false; }
 }
@@ -3112,6 +3165,26 @@ async function limpiarHuerfanos(){
     }
     local.escribir('tickets-sin-gasto', ahoraSin);
   } catch(e){ console.warn(e); } finally { revisandoTickets = false; }
+}
+/* Lo que el lector de tickets ha sacado de cada foto. Lo escribe una tarea de GitHub en compras.json, en tu repositorio privado;
+   si ese archivo no está, el lector no está puesto y no se enseña nada. Se guarda una copia aquí para verlo sin conexión */
+let comprasProm = null, comprasHora = 0;
+const comprasLocal = () => { const c = local.leer('compras'); return c && c.repo === S.sync?.repo ? c : null; };
+const lecturaDe = ruta => comprasLocal()?.datos?.tickets?.[ruta] || null;
+function cargarCompras(forzar = false){
+  if (!conSync() || !S.movs.some(m => m.ticket)) return Promise.resolve();
+  if (comprasProm) return comprasProm;
+  if (!forzar && Date.now() - comprasHora < 60e3) return Promise.resolve();
+  comprasHora = Date.now(); const repo = S.sync.repo;
+  return comprasProm = (async () => {
+    let r = null; try { r = await gh(`/repos/${repo}/contents/compras.json`); } catch(e){ if (e.code !== 'no-existe') throw e; }
+    const antes = comprasLocal(); if ((r?.sha || null) === (antes ? antes.sha : undefined)) return;
+    let datos = null;
+    if (r){ let c = r.content; if (!c && r.sha) c = (await gh(`/repos/${repo}/git/blobs/${r.sha}`)).content;
+      datos = JSON.parse(b64.de(c)); if (!datos || typeof datos.tickets !== 'object') throw new Error('compras.json no tiene el formato esperado'); }
+    local.escribir('compras', {repo, sha:r?.sha || null, datos});
+    document.dispatchEvent(new Event('tickets'));
+  })().catch(e => console.warn(e)).finally(() => { comprasProm = null; });
 }
 /* Ver el ticket en grande, por encima del formulario; tocar la foto la amplía */
 function verTicket(src){
@@ -3170,7 +3243,7 @@ async function sincronizarYa(){
       if (estable(M) !== estable(R) && !(vacia(M) && !rem.sha)){ estadoSync({estado:'subiendo'}); const w = await ghEscribir(aCopia(M), rem.sha); if (w.conflicto) continue; sha = w.sha; }
       local.escribir('sync-base', aCopia(M));
       estadoSync({estado:'ok', sha, ultima:new Date().toISOString(), error:null});
-      subirTickets().then(limpiarHuerfanos);
+      subirTickets().then(limpiarHuerfanos).then(() => cargarCompras());
       return;
     }
     throw ghError('conflicto');
@@ -3216,7 +3289,7 @@ function sheetGithub(){
     const q = x => root.querySelector(x);
     q('#ghYa').addEventListener('click', async () => { const b = q('#ghYa'); b.disabled = true; b.textContent = 'Guardando…'; await sincronizar(); if (b.isConnected) sheetGithub(); });
     q('#ghOtra')?.addEventListener('click', () => sheetGithubConectar(sy.repo));
-    armar(q('#ghOff'), 'Toca otra vez para desconectar', () => { clearTimeout(syncT); syncPend = false; S.sync = null; local.escribir('sync', null); local.escribir('sync-base', null); closeSheet(); render(); toast('Desconectado de GitHub'); });
+    armar(q('#ghOff'), 'Toca otra vez para desconectar', () => { clearTimeout(syncT); syncPend = false; S.sync = null; local.escribir('sync', null); local.escribir('sync-base', null); local.escribir('compras', null); closeSheet(); render(); toast('Desconectado de GitHub'); });
   });
 }
 function sheetGithubConectar(repoPre = ''){

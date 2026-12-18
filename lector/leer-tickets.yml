@@ -1,0 +1,50 @@
+# Lector de tickets. Este archivo va en el repositorio PRIVADO de datos, en .github/workflows/leer-tickets.yml.
+# Cuando llega una foto de ticket nueva, coge el programa del lector (carpeta lector/ de la app) y lo ejecuta.
+# La clave de Claude va en el secreto ANTHROPIC_API_KEY del repositorio privado.
+name: Leer tickets
+
+on:
+  push:
+    branches: [main]
+    paths: ['tickets/**']
+  schedule:
+    - cron: '17 4 * * *'   # cada día de madrugada, por si algo quedó pendiente (sin créditos, un error…)
+  workflow_dispatch:         # para lanzarlo a mano desde la pestaña Actions
+
+concurrency:
+  group: lector-tickets
+  cancel-in-progress: false
+
+permissions:
+  contents: write            # para guardar compras.json en este repositorio
+
+jobs:
+  leer:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - name: Coger el programa del lector
+        uses: actions/checkout@v4
+        with:
+          repository: jordimoresoguirao/finanzas_jordi
+          path: .app
+          sparse-checkout: lector
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: npm ci --prefix .app/lector --no-audit --no-fund
+      - name: Leer los tickets nuevos
+        run: node .app/lector/leer.mjs
+        env:
+          ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+      - name: Guardar lo leído
+        run: |
+          git config user.name "Lector de tickets"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add compras.json 2>/dev/null || exit 0
+          git diff --cached --quiet && exit 0
+          git commit -q -m "Tickets leídos"
+          for i in 1 2 3 4; do git pull -q --rebase && git push -q && exit 0; sleep $((i * 5)); done
+          exit 1
