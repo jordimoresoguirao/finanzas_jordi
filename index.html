@@ -2180,10 +2180,10 @@ function sheetMov(m, pre = {}){
     const tk = {ruta: m?.ticket || null, blob:null, quitar:false, url:null, cargando:false, error:''};
     const tkPinta = () => { const box = q('#mTk'), hay = tk.blob || (tk.ruta && !tk.quitar);
       if (!hay){ box.innerHTML = `<button type="button" class="tk-add" id="tkAdd">${ic('camara', 20, 1.9)}<span>Añadir foto del ticket</span></button>${tk.error ? `<p class="note warn">${esc(tk.error)}</p>` : ''}`; return; }
-      const pie = tk.blob ? `${Math.max(1, Math.round(tk.blob.size / 1024))} KB${tk.ruta ? ', sustituye a la de antes' : ''}` : tk.cargando ? 'Cargando la foto…' : tk.error || 'Guardada';
+      const pie = tk.blob ? `${Math.max(1, Math.round(tk.blob.size / 1024))} KB${tk.ruta ? ', sustituye a la de antes' : ''}` : tk.cargando ? 'Descargando la foto de GitHub…' : tk.error || (ticketPendiente(tk.ruta) ? 'En este dispositivo hasta que se suba a GitHub' : S.sync?.token ? 'Guardado en tu GitHub' : 'Guardado en este dispositivo');
       box.innerHTML = `<div class="tk"><button type="button" class="tk-thumb" id="tkVer" aria-label="Ver el ticket en grande" ${tk.url ? '' : 'disabled'}>${tk.url ? `<img src="${tk.url}" alt="">` : ic('recibo', 24, 1.8)}</button><div class="tk-info"><b>${tk.blob ? 'Foto lista para guardar' : 'Ticket guardado'}</b><span>${esc(pie)}</span><span class="tk-acts"><button type="button" class="link" id="tkCambiar">Cambiar</button><button type="button" class="link tk-quitar" id="tkQuitar">Quitar</button></span></div></div>`; };
     const tkUrl = b => { if (tk.url) URL.revokeObjectURL(tk.url); tk.url = b ? URL.createObjectURL(b) : null; };
-    if (tk.ruta){ tk.cargando = true; fotoTicket(tk.ruta).then(b => { tk.cargando = false; if (b) tkUrl(b); else tk.error = 'La foto está en otro dispositivo y aún no se ha subido a GitHub.'; if (root.isConnected) tkPinta(); }).catch(() => { tk.cargando = false; tk.error = 'No se ha podido cargar la foto. Revisa la conexión.'; if (root.isConnected) tkPinta(); }); }
+    if (tk.ruta){ tk.cargando = true; fotoTicket(tk.ruta).then(b => { tk.cargando = false; if (b) tkUrl(b); else tk.error = S.sync?.token ? 'La foto aún no está en GitHub: se subirá desde el dispositivo donde la hiciste.' : 'La foto está en otro dispositivo. Conecta GitHub para verla aquí.'; if (root.isConnected) tkPinta(); }).catch(() => { tk.cargando = false; tk.error = 'No se ha podido descargar la foto. Revisa la conexión.'; if (root.isConnected) tkPinta(); }); }
     q('#mTk').addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return;
       if (b.id === 'tkAdd' || b.id === 'tkCambiar') q('#mTkIn').click();
       else if (b.id === 'tkQuitar'){ tk.blob = null; tk.quitar = true; tk.error = ''; tkUrl(null); tkPinta(); }
@@ -3019,8 +3019,9 @@ async function ghEscribir(d, sha){
 }
 
 /* ----- Fotos de los tickets -----
-   Cada foto se guarda en este dispositivo (IndexedDB) y, si tienes GitHub conectado, en tu repositorio privado como un archivo aparte
-   (tickets/AAAA-MM/…jpg), para que el archivo de datos siga siendo ligero. El movimiento solo guarda el nombre del archivo. */
+   Cada foto se guarda en tu repositorio privado de GitHub como un archivo aparte (tickets/AAAA-MM/…jpg), para que el archivo de datos
+   siga siendo ligero. En este dispositivo (IndexedDB) solo está hasta que se sube; después se borra y, para verla, se descarga.
+   Sin GitHub conectado, se queda aquí. El movimiento solo guarda el nombre del archivo. */
 const fotosDB = (() => { let p;
   const abrir = () => p ||= new Promise((ok, ko) => { const r = indexedDB.open('cj-tickets', 1); r.onupgradeneeded = () => r.result.createObjectStore('fotos'); r.onsuccess = () => ok(r.result); r.onerror = () => { p = null; ko(r.error); }; });
   const tx = async (modo, fn) => { const db = await abrir(); return new Promise((ok, ko) => { const t = db.transaction('fotos', modo), r = fn(t.objectStore('fotos')); t.oncomplete = () => ok(r?.result); t.onerror = () => ko(t.error); t.onabort = () => ko(t.error); }); };
@@ -3035,14 +3036,19 @@ async function comprimirTicket(file){
 }
 const blobB64 = async b => { const u = new Uint8Array(await b.arrayBuffer()); let s = ''; for (let i = 0; i < u.length; i += 0x8000) s += String.fromCharCode.apply(null, u.subarray(i, i + 0x8000)); return btoa(s); };
 const b64Blob = (c, type = 'image/jpeg') => { const bin = atob(String(c || '').replace(/\s/g, '')), u = new Uint8Array(bin.length); for (let i = 0; i < bin.length; i++) u[i] = bin.charCodeAt(i); return new Blob([u], {type}); };
-/* La foto de un ticket: de este dispositivo o, si no está, de GitHub (y se queda guardada aquí) */
+/* La foto de un ticket: si aún no se ha subido, la de este dispositivo; si no, se descarga de GitHub.
+   Las últimas que has visto se recuerdan mientras la app está abierta, para no descargarlas otra vez; no se guardan en el dispositivo */
+const fotosVistas = new Map();
 async function fotoTicket(ruta){
   const b = await fotosDB.get(ruta).catch(() => null); if (b) return b;
+  if (fotosVistas.has(ruta)) return fotosVistas.get(ruta);
   if (!S.sync?.token || !S.sync?.repo) return null;
   let r; try { r = await gh(`/repos/${S.sync.repo}/contents/${ruta}`); } catch(e){ if (e.code === 'no-existe') return null; throw e; }
   let c = r.content; if (!c && r.sha) c = (await gh(`/repos/${S.sync.repo}/git/blobs/${r.sha}`)).content;
-  const f = b64Blob(c); fotosDB.set(ruta, f).catch(() => {}); return f;
+  if (!c) return null;
+  const f = b64Blob(c); fotosVistas.set(ruta, f); if (fotosVistas.size > 6) fotosVistas.delete(fotosVistas.keys().next().value); return f;
 }
+const ticketPendiente = ruta => ticketsPend().some(x => x.ruta === ruta && x.op === 'subir');
 /* Lo que falta por subir o borrar en GitHub se apunta aquí y se hace cuando hay conexión, después de guardar los datos */
 const ticketsPend = () => local.leer('tickets-pend') || [];
 function encolarTicket(ruta, op){ local.escribir('tickets-pend', ticketsPend().filter(x => x.ruta !== ruta).concat({ruta, op})); }
@@ -3058,6 +3064,8 @@ async function subirTickets(){
       if (t.op === 'subir'){
         const b = await fotosDB.get(t.ruta).catch(() => null);
         if (b && usaTicket(t.ruta)){ try { await gh(url(t.ruta), {method:'PUT', body:{message:`Ticket ${t.ruta.split('/').pop()}`, content:await blobB64(b)}}); } catch(e){ if (e.code !== 'conflicto' || !(await existe(t.ruta))) throw e; } }
+        /* Ya está en GitHub (o ya no la usa nadie): fuera de este dispositivo */
+        if (b){ if (usaTicket(t.ruta)) fotosVistas.set(t.ruta, b); await fotosDB.del(t.ruta).catch(() => {}); }
       } else { const sha = await existe(t.ruta); if (sha) await gh(url(t.ruta), {method:'DELETE', body:{message:'Ticket borrado', sha}}); }
       local.escribir('tickets-pend', ticketsPend().filter(x => !(x.ruta === t.ruta && x.op === t.op)));
     }
