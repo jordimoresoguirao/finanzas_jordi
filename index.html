@@ -2169,7 +2169,7 @@ function sheetMov(m, pre = {}){
       q('#mHint').textContent = HINT[st.tipo]; const tras = st.tipo === 'traspaso';
       q('#mCatWrap').hidden = tras; q('#mCtaWrap').hidden = tras; q('#mTrasWrap').hidden = !tras;
       const cn = q('#mCtaNote'); if (cn) cn.hidden = st.tipo !== 'gasto';
-      q('#mTkW').hidden = st.tipo !== 'gasto';
+      tkVis();
       syncMes(); baseNote();
       if (tras){ nota(); return; }
       const cats = cfg.categorias.filter(c => c.tipo === st.tipo && (!c.oculta || c.id === st.cat)); if (!cats.some(c => c.id === st.cat)) st.cat = null;
@@ -2178,6 +2178,8 @@ function sheetMov(m, pre = {}){
     };
     /* Foto del ticket: la de antes (ruta), una nueva (blob) o quitada */
     const tk = {ruta: m?.ticket || null, blob:null, quitar:false, url:null, cargando:false, error:''};
+    /* El ticket solo se pide en Supermercado; si ya hay una foto puesta se sigue viendo, para poder quitarla */
+    const tkVis = () => { q('#mTkW').hidden = !(st.tipo === 'gasto' && (st.cat === 'super' || tk.blob || (tk.ruta && !tk.quitar))); };
     const tkPinta = () => { const box = q('#mTk'), hay = tk.blob || (tk.ruta && !tk.quitar);
       if (!hay){ box.innerHTML = `<button type="button" class="tk-add" id="tkAdd">${ic('camara', 20, 1.9)}<span>Añadir foto del ticket</span></button>${tk.error ? `<p class="note warn">${esc(tk.error)}</p>` : ''}`; return; }
       const pie = tk.blob ? `${Math.max(1, Math.round(tk.blob.size / 1024))} KB${tk.ruta ? ', sustituye a la de antes' : ''}` : tk.cargando ? 'Descargando la foto de GitHub…' : tk.error || (ticketPendiente(tk.ruta) ? 'En este dispositivo hasta que se suba a GitHub' : S.sync?.token ? 'Guardado en tu GitHub' : 'Guardado en este dispositivo');
