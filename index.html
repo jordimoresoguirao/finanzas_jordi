@@ -487,7 +487,7 @@ a.btn{text-decoration:none;color:inherit}
 .note.good{color:var(--good);font-weight:600}
 .fld{display:grid;gap:6px;min-width:0}
 .fld>label,.fld>.lbl{font-size:11.5px;font-weight:700;color:var(--ink-2)}
-.fld>label i{font-style:normal;font-weight:500;color:var(--ink-3)}
+.fld>label i,.fld>.lbl i{font-style:normal;font-weight:500;color:var(--ink-3)}
 .form input[type=date],.form input[type=month]{min-height:calc(1.25em + 26px);line-height:1.25;display:block;text-align:left}
 .form input[type=date]::-webkit-date-and-time-value,.form input[type=month]::-webkit-date-and-time-value{text-align:left;min-height:1.25em}
 .form input:where(:not([type=checkbox]):not([type=radio])),.form select{width:100%;min-width:0;font:500 16px var(--f-body);padding:12px 14px;border-radius:14px;border:1px solid var(--line);background:var(--surface-2);color:var(--ink);appearance:none;-webkit-appearance:none}
@@ -601,6 +601,22 @@ body.locked{overflow:hidden}
 
 /* Aviso flotante */
 .menu{position:fixed;inset:0;z-index:55}
+/* Ticket del gasto */
+.tk-add{display:flex;align-items:center;justify-content:center;gap:8px;width:100%;min-height:52px;border-radius:14px;border:1.5px dashed color-mix(in srgb,var(--accent) 45%,transparent);background:var(--accent-tint);color:var(--accent);font:600 14.5px var(--f-body)}
+.tk-add:active{opacity:.7}
+.tk{display:flex;align-items:center;gap:14px}
+.tk-thumb{flex:none;width:64px;height:86px;border-radius:12px;overflow:hidden;background:var(--surface-2);display:grid;place-items:center;color:var(--ink-3);border:1px solid var(--line)}
+.tk-thumb img{width:100%;height:100%;object-fit:cover;object-position:top;display:block}
+.tk-info{display:grid;gap:2px;min-width:0}
+.tk-info b{font-size:14.5px}
+.tk-info>span{font-size:12.5px;color:var(--ink-3)}
+.tk-acts{display:flex;gap:18px;margin-top:6px}
+.tk-acts .tk-quitar{color:var(--neg)}
+.tk-ic{display:inline-flex;vertical-align:-2px;margin-right:4px;color:var(--accent)}
+.visor{position:fixed;inset:0;z-index:80;background:#0B100D;overflow:auto;display:flex;padding:calc(env(safe-area-inset-top,0px) + 64px) 14px calc(env(safe-area-inset-bottom,0px) + 24px);overscroll-behavior:contain}
+.visor img{margin:auto;max-width:100%;height:auto;border-radius:6px;cursor:zoom-in;background:#fff}
+.visor.zoom img{max-width:none;width:230%;cursor:zoom-out}
+.visor-x{position:fixed;z-index:1;top:calc(env(safe-area-inset-top,0px) + 12px);right:max(14px,env(safe-area-inset-right,0px));width:42px;height:42px;border-radius:50%;display:grid;place-items:center;background:rgba(255,255,255,.16);color:#fff}
 .menu-scrim{position:absolute;inset:0;background:var(--scrim);opacity:0;transition:opacity .24s ease}
 .menu-panel{position:absolute;top:0;bottom:0;left:0;width:min(84vw,340px);background:var(--bg);display:flex;flex-direction:column;overflow-y:auto;overscroll-behavior:contain;transform:translateX(-100%);transition:transform .26s cubic-bezier(.32,.72,0,1);box-shadow:var(--lift);border-radius:0 24px 24px 0}
 .menu.open .menu-scrim{opacity:1}.menu.open .menu-panel{transform:none}
@@ -683,6 +699,7 @@ body.locked{overflow:hidden}
 </div>
 
 <div id="menu" class="menu" hidden></div>
+<div id="visor" class="visor" role="dialog" aria-modal="true" aria-label="Ticket" hidden></div>
 
 <input type="file" id="fileCopia" class="sr" accept=".json,application/json" tabindex="-1" aria-hidden="true">
 
@@ -1126,6 +1143,9 @@ const IC = {
   plane:'<path d="M21 4 3 11.2l6.6 2.4L12 20.5z"/><path d="M9.6 13.6 21 4"/>',
   gift:'<rect x="4" y="9" width="16" height="11.5" rx="2"/><path d="M3.5 9h17M12 9v11.5"/><path d="M12 9C10.5 5.5 6.5 5 6.5 7.2 6.5 9 12 9 12 9s5.5 0 5.5-1.8C17.5 5 13.5 5.5 12 9z"/>',
   ticket:'<path d="M3.5 7.5h17v3a1.8 1.8 0 0 0 0 3.6v3h-17v-3a1.8 1.8 0 0 0 0-3.6z"/><path d="M14.5 8v1.5M14.5 11.3v1.4M14.5 14.5V16"/>',
+  camara:'<path d="M4 8.5h3l1.6-2.5h6.8L17 8.5h3a1 1 0 0 1 1 1V18a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V9.5a1 1 0 0 1 1-1z"/><circle cx="12" cy="13.3" r="3.4"/>',
+  recibo:'<path d="M6 3.5h12v17l-2-1.4-2 1.4-2-1.4-2 1.4-2-1.4-2 1.4z"/><path d="M9 8h6M9 11.5h6M9 15h3.5"/>',
+  cerrar:'<path d="M6.5 6.5l11 11M17.5 6.5l-11 11"/>',
   card:'<rect x="3.5" y="5.5" width="17" height="13" rx="2.5"/><path d="M3.5 10h17M7 14.5h3.5"/>',
   dots:'<path d="M6.5 12h.01M12 12h.01M17.5 12h.01"/>',
   note:'<rect x="3" y="6.5" width="18" height="11" rx="2"/><circle cx="12" cy="12" r="2.5"/><path d="M6.5 9.8v4.4M17.5 9.8v4.4"/>',
@@ -1187,7 +1207,7 @@ function movRow(m, o = {}){
   if (o.fecha) sub += (sub ? ', ' : '') + fechaDM(m.fecha);
   if (m.rec) sub += ', fijo';
   if (m.mes && m.mes !== ymOf(m.fecha)) sub += `, cuenta en ${mesNombre(m.mes)}`;
-  return `<button class="row" data-act="edit-mov" data-id="${esc(m.id)}">${icon}<span class="r-main"><span class="r-t">${esc(title)}</span><span class="r-s">${esc(sub)}</span></span><span class="r-v ${cls}">${amt}</span></button>`;
+  return `<button class="row" data-act="edit-mov" data-id="${esc(m.id)}">${icon}<span class="r-main"><span class="r-t">${esc(title)}</span><span class="r-s">${m.ticket ? `<i class="tk-ic" role="img" aria-label="Con ticket">${ic('recibo', 13, 2)}</i>` : ''}${esc(sub)}</span></span><span class="r-v ${cls}">${amt}</span></button>`;
 }
 
 /* Lo que falta por pagar en el mes (fijos que aún no han pasado y recargas del sobre) */
@@ -2119,6 +2139,7 @@ function sheetMov(m, pre = {}){
     <div class="grid2" id="mTrasWrap"><div class="fld"><label for="mDesde">Desde</label><select id="mDesde">${optsCuentas()}</select></div><div class="fld"><label for="mHacia">Hacia</label><select id="mHacia">${optsCuentas(true)}</select></div><p class="note full" id="mTrasNote"></p></div>
     <div class="fld"><label for="mDetalle">Detalle <i>(opcional)</i></label><input id="mDetalle" autocomplete="off" placeholder="Ej: compra del finde" value="${esc(v('detalle'))}"></div>
     <div class="fld"><label for="mFecha">Fecha</label><input type="date" id="mFecha" value="${esc(v('fecha', hoyISO()))}"></div>
+    <div class="fld" id="mTkW"><span class="lbl">Ticket <i>(opcional)</i></span><div id="mTk"></div><input type="file" id="mTkIn" accept="image/*" hidden></div>
     <div class="fld" id="mMesW"><span class="lbl">Cuenta en el mes de</span><div class="seg" id="mMes" role="group" aria-label="Mes en que cuenta"><button type="button" data-o="-1"></button><button type="button" data-o="0"></button><button type="button" data-o="1"></button></div><span class="note">Si es la nómina del mes siguiente, o la del anterior, elige ese mes: contará en sus números.</span></div>
     <p class="note" id="mBaseNote" hidden></p>
     ${!edit ? '<label class="check"><input type="checkbox" id="mRepite"><span>Se repite todos los meses este mismo día</span></label>' : m.rec ? '<p class="note">Viene de un fijo mensual. Si lo cambias, solo cambia el de este mes.</p>' : ''}
@@ -2148,12 +2169,28 @@ function sheetMov(m, pre = {}){
       q('#mHint').textContent = HINT[st.tipo]; const tras = st.tipo === 'traspaso';
       q('#mCatWrap').hidden = tras; q('#mCtaWrap').hidden = tras; q('#mTrasWrap').hidden = !tras;
       const cn = q('#mCtaNote'); if (cn) cn.hidden = st.tipo !== 'gasto';
+      q('#mTkW').hidden = st.tipo !== 'gasto';
       syncMes(); baseNote();
       if (tras){ nota(); return; }
       const cats = cfg.categorias.filter(c => c.tipo === st.tipo && (!c.oculta || c.id === st.cat)); if (!cats.some(c => c.id === st.cat)) st.cat = null;
       q('#mCats').innerHTML = cats.map(c => `<button type="button" class="chip" data-cat="${esc(c.id)}" aria-pressed="${c.id === st.cat}">${esc(c.nombre)}</button>`).join('');
       if (!st.ctaTocada) setSel(selC, defCta());
     };
+    /* Foto del ticket: la de antes (ruta), una nueva (blob) o quitada */
+    const tk = {ruta: m?.ticket || null, blob:null, quitar:false, url:null, cargando:false, error:''};
+    const tkPinta = () => { const box = q('#mTk'), hay = tk.blob || (tk.ruta && !tk.quitar);
+      if (!hay){ box.innerHTML = `<button type="button" class="tk-add" id="tkAdd">${ic('camara', 20, 1.9)}<span>Añadir foto del ticket</span></button>${tk.error ? `<p class="note warn">${esc(tk.error)}</p>` : ''}`; return; }
+      const pie = tk.blob ? `${Math.max(1, Math.round(tk.blob.size / 1024))} KB${tk.ruta ? ', sustituye a la de antes' : ''}` : tk.cargando ? 'Cargando la foto…' : tk.error || 'Guardada';
+      box.innerHTML = `<div class="tk"><button type="button" class="tk-thumb" id="tkVer" aria-label="Ver el ticket en grande" ${tk.url ? '' : 'disabled'}>${tk.url ? `<img src="${tk.url}" alt="">` : ic('recibo', 24, 1.8)}</button><div class="tk-info"><b>${tk.blob ? 'Foto lista para guardar' : 'Ticket guardado'}</b><span>${esc(pie)}</span><span class="tk-acts"><button type="button" class="link" id="tkCambiar">Cambiar</button><button type="button" class="link tk-quitar" id="tkQuitar">Quitar</button></span></div></div>`; };
+    const tkUrl = b => { if (tk.url) URL.revokeObjectURL(tk.url); tk.url = b ? URL.createObjectURL(b) : null; };
+    if (tk.ruta){ tk.cargando = true; fotoTicket(tk.ruta).then(b => { tk.cargando = false; if (b) tkUrl(b); else tk.error = 'La foto está en otro dispositivo y aún no se ha subido a GitHub.'; if (root.isConnected) tkPinta(); }).catch(() => { tk.cargando = false; tk.error = 'No se ha podido cargar la foto. Revisa la conexión.'; if (root.isConnected) tkPinta(); }); }
+    q('#mTk').addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return;
+      if (b.id === 'tkAdd' || b.id === 'tkCambiar') q('#mTkIn').click();
+      else if (b.id === 'tkQuitar'){ tk.blob = null; tk.quitar = true; tk.error = ''; tkUrl(null); tkPinta(); }
+      else if (b.id === 'tkVer' && tk.url) verTicket(tk.url); });
+    q('#mTkIn').addEventListener('change', async e => { const f = e.target.files?.[0]; e.target.value = ''; if (!f) return;
+      tk.error = ''; try { tk.blob = await comprimirTicket(f); tk.quitar = false; tkUrl(tk.blob); } catch { tk.blob = null; tk.error = 'No se ha podido leer esa foto. Prueba con otra o hazla de nuevo.'; } tkPinta(); });
+    tkPinta();
     q('.seg').addEventListener('click', e => { const b = e.target.closest('button'); if (b){ st.tipo = b.dataset.t; sync(); } });
     q('#mCats').addEventListener('click', e => { const b = e.target.closest('[data-cat]'); if (b){ st.cat = b.dataset.cat; sync(); } });
     selC.addEventListener('change', () => st.ctaTocada = true); selD.addEventListener('change', nota); selH.addEventListener('change', nota);
@@ -2171,13 +2208,19 @@ function sheetMov(m, pre = {}){
       if (st.tipo === 'traspaso'){ if (!selD.value || !selH.value || selD.value === selH.value){ err.textContent = 'Elige de qué cuenta sale y a cuál va.'; return; } doc.desde = selD.value; doc.hacia = selH.value; }
       else { if (!st.cat){ err.textContent = 'Elige una categoría.'; return; } doc.cat = st.cat; doc.cuenta = selC.value || null; }
       const id = m?.id || uid('m'), repite = q('#mRepite')?.checked;
+      /* El ticket: una foto nueva se guarda con su propio nombre; la de antes se borra si ya no la usa nadie */
+      const viejo = m?.ticket || null, nuevoTk = st.tipo === 'gasto' && tk.blob ? `tickets/${fecha.slice(0, 7)}/${id}-${Date.now().toString(36)}.jpg` : null;
+      doc.ticket = st.tipo !== 'gasto' || tk.quitar ? null : nuevoTk || viejo;
+      if (doc.ticket == null) delete doc.ticket;
+      const blob = tk.blob; tkUrl(null);
       closeSheet();
-      const ok = await guardar(() => store.set('mov', id, doc), edit ? 'Cambios guardados' : `Anotado: ${eur(val)}${doc.cat ? ` en ${catNombre(doc.cat)}` : ''}`, edit ? null : () => guardar(() => store.del('mov', id), 'Deshecho'));
+      const ok = await guardar(async () => { if (nuevoTk) await fotosDB.set(nuevoTk, blob); await store.set('mov', id, doc); if (nuevoTk) encolarTicket(nuevoTk, 'subir'); if (viejo && viejo !== doc.ticket) borrarTicketLuego(viejo); },
+        edit ? 'Cambios guardados' : `Anotado: ${eur(val)}${doc.cat ? ` en ${catNombre(doc.cat)}` : ''}${nuevoTk ? ', con su ticket' : ''}`, edit ? null : () => guardar(async () => { await store.del('mov', id); if (nuevoTk) borrarTicketLuego(nuevoTk); }, 'Deshecho'));
       if (ok && repite){ await guardar(() => store.set('rec', uid('r'), {tipo:doc.tipo, detalle:doc.detalle || (doc.cat ? catNombre(doc.cat) : 'Traspaso'), importe:doc.importe, cat:doc.cat, cuenta:doc.cuenta, desde:doc.desde, hacia:doc.hacia, dia:Number(fecha.slice(8)), inicio:addMonths(ymOf(fecha), 1), activo:true, omitidos:[], creado:new Date().toISOString()}), 'Anotado y guardado como fijo mensual'); }
     });
     const del = q('#mDel'); if (del) armar(del, 'Toca otra vez para eliminar', async () => {
       closeSheet(); const copia = strip(m), rc = m.rec && S.recs.find(r => r.id === m.rec), ym = ymOf(m.fecha), cuando = rc ? fechaPago(ym, rc.dia) : null, vuelve = !!rc && cuando > hoyISO();
-      await guardar(async () => { await store.del('mov', m.id); if (rc && !vuelve){ const om = new Set(rc.omitidos||[]); om.add(ym); await store.set('rec', rc.id, {...strip(rc), omitidos:[...om]}); } },
+      await guardar(async () => { await store.del('mov', m.id); if (m.ticket) borrarTicketLuego(m.ticket); if (rc && !vuelve){ const om = new Set(rc.omitidos||[]); om.add(ym); await store.set('rec', rc.id, {...strip(rc), omitidos:[...om]}); } },
         vuelve ? `Eliminado. Se volverá a anotar el ${fechaDM(cuando)}` : rc ? `Eliminado. Este mes ya no se anota ${rc.detalle ? '«' + rc.detalle + '»' : 'este fijo'}` : 'Movimiento eliminado', () => guardar(() => store.set('mov', m.id, copia), 'Recuperado'));
     });
   });
@@ -2975,6 +3018,58 @@ async function ghEscribir(d, sha){
   catch(e){ if (e.code === 'conflicto') return {conflicto:true}; throw e; }
 }
 
+/* ----- Fotos de los tickets -----
+   Cada foto se guarda en este dispositivo (IndexedDB) y, si tienes GitHub conectado, en tu repositorio privado como un archivo aparte
+   (tickets/AAAA-MM/…jpg), para que el archivo de datos siga siendo ligero. El movimiento solo guarda el nombre del archivo. */
+const fotosDB = (() => { let p;
+  const abrir = () => p ||= new Promise((ok, ko) => { const r = indexedDB.open('cj-tickets', 1); r.onupgradeneeded = () => r.result.createObjectStore('fotos'); r.onsuccess = () => ok(r.result); r.onerror = () => { p = null; ko(r.error); }; });
+  const tx = async (modo, fn) => { const db = await abrir(); return new Promise((ok, ko) => { const t = db.transaction('fotos', modo), r = fn(t.objectStore('fotos')); t.oncomplete = () => ok(r?.result); t.onerror = () => ko(t.error); t.onabort = () => ko(t.error); }); };
+  return {get: k => tx('readonly', s => s.get(k)), set: (k, v) => tx('readwrite', s => s.put(v, k)), del: k => tx('readwrite', s => s.delete(k))};
+})();
+/* La foto se reduce a 1800 px por el lado largo (se lee bien y pesa unos 200-400 KB) */
+async function comprimirTicket(file){
+  const img = await new Promise((ok, ko) => { const u = URL.createObjectURL(file), i = new Image(); i.onload = () => { URL.revokeObjectURL(u); ok(i); }; i.onerror = () => { URL.revokeObjectURL(u); ko(new Error('foto')); }; i.src = u; });
+  const k = Math.min(1, 1800 / Math.max(img.naturalWidth, img.naturalHeight)), w = Math.max(1, Math.round(img.naturalWidth * k)), h = Math.max(1, Math.round(img.naturalHeight * k));
+  const c = document.createElement('canvas'); c.width = w; c.height = h; const x = c.getContext('2d'); x.fillStyle = '#fff'; x.fillRect(0, 0, w, h); x.drawImage(img, 0, 0, w, h);
+  return new Promise((ok, ko) => c.toBlob(b => b ? ok(b) : ko(new Error('foto')), 'image/jpeg', .72));
+}
+const blobB64 = async b => { const u = new Uint8Array(await b.arrayBuffer()); let s = ''; for (let i = 0; i < u.length; i += 0x8000) s += String.fromCharCode.apply(null, u.subarray(i, i + 0x8000)); return btoa(s); };
+const b64Blob = (c, type = 'image/jpeg') => { const bin = atob(String(c || '').replace(/\s/g, '')), u = new Uint8Array(bin.length); for (let i = 0; i < bin.length; i++) u[i] = bin.charCodeAt(i); return new Blob([u], {type}); };
+/* La foto de un ticket: de este dispositivo o, si no está, de GitHub (y se queda guardada aquí) */
+async function fotoTicket(ruta){
+  const b = await fotosDB.get(ruta).catch(() => null); if (b) return b;
+  if (!S.sync?.token || !S.sync?.repo) return null;
+  let r; try { r = await gh(`/repos/${S.sync.repo}/contents/${ruta}`); } catch(e){ if (e.code === 'no-existe') return null; throw e; }
+  let c = r.content; if (!c && r.sha) c = (await gh(`/repos/${S.sync.repo}/git/blobs/${r.sha}`)).content;
+  const f = b64Blob(c); fotosDB.set(ruta, f).catch(() => {}); return f;
+}
+/* Lo que falta por subir o borrar en GitHub se apunta aquí y se hace cuando hay conexión, después de guardar los datos */
+const ticketsPend = () => local.leer('tickets-pend') || [];
+function encolarTicket(ruta, op){ local.escribir('tickets-pend', ticketsPend().filter(x => x.ruta !== ruta).concat({ruta, op})); }
+const usaTicket = ruta => S.movs.some(m => m.ticket === ruta);
+/* Se espera a que pase el tiempo de «Deshacer»: si el movimiento vuelve, la foto se queda */
+function borrarTicketLuego(ruta){ setTimeout(() => { if (usaTicket(ruta)) return; fotosDB.del(ruta).catch(() => {}); encolarTicket(ruta, 'borrar'); programarSync(300); }, 9000); }
+let subiendoTickets = false;
+async function subirTickets(){
+  if (subiendoTickets || !S.sync?.token || !S.sync?.repo || !ticketsPend().length) return; subiendoTickets = true;
+  const url = ruta => `/repos/${S.sync.repo}/contents/${ruta}`, existe = async ruta => { try { return (await gh(url(ruta))).sha; } catch(e){ if (e.code === 'no-existe') return null; throw e; } };
+  try {
+    for (const t of ticketsPend()){
+      if (t.op === 'subir'){
+        const b = await fotosDB.get(t.ruta).catch(() => null);
+        if (b && usaTicket(t.ruta)){ try { await gh(url(t.ruta), {method:'PUT', body:{message:`Ticket ${t.ruta.split('/').pop()}`, content:await blobB64(b)}}); } catch(e){ if (e.code !== 'conflicto' || !(await existe(t.ruta))) throw e; } }
+      } else { const sha = await existe(t.ruta); if (sha) await gh(url(t.ruta), {method:'DELETE', body:{message:'Ticket borrado', sha}}); }
+      local.escribir('tickets-pend', ticketsPend().filter(x => !(x.ruta === t.ruta && x.op === t.op)));
+    }
+  } catch(e){ console.warn(e); } finally { subiendoTickets = false; }
+}
+/* Ver el ticket en grande, por encima del formulario; tocar la foto la amplía */
+function verTicket(src){
+  const v = $('#visor'); v.innerHTML = `<button type="button" class="visor-x" aria-label="Cerrar">${ic('cerrar', 22, 2.2)}</button><img src="${src}" alt="Foto del ticket">`; v.hidden = false; v.classList.remove('zoom'); v.scrollTop = 0;
+  v.querySelector('.visor-x').focus();
+}
+function cerrarVisor(){ const v = $('#visor'); if (v.hidden) return false; v.hidden = true; v.innerHTML = ''; return true; }
+
 /* Foto de los datos {cfg, cuentas:{id:doc}, mov:{…}…}, ya normalizada, para comparar documento a documento */
 function copiaDatos(){ return {app:'Contabilidad Jordi', exportado:new Date().toISOString(), config:S.cfg, cuentas:S.cuentas, movimientos:S.movs, fijos:S.recs, planificados:S.plans, prestamos:S.deudas, objetivos:S.objs, stby:S.stby}; }
 function foto(d){
@@ -3025,6 +3120,7 @@ async function sincronizarYa(){
       if (estable(M) !== estable(R) && !(vacia(M) && !rem.sha)){ estadoSync({estado:'subiendo'}); const w = await ghEscribir(aCopia(M), rem.sha); if (w.conflicto) continue; sha = w.sha; }
       local.escribir('sync-base', aCopia(M));
       estadoSync({estado:'ok', sha, ultima:new Date().toISOString(), error:null});
+      subirTickets();
       return;
     }
     throw ghError('conflicto');
@@ -3226,7 +3322,9 @@ document.addEventListener('change', e => {
 let storageT = 0;
 window.addEventListener('storage', e => { if (S.mode !== 'local' || (e.key && !e.key.startsWith(LS))) return; clearTimeout(storageT); storageT = setTimeout(() => { cargarLocal(); after(); }, 150); });
 document.addEventListener('toggle', e => { if (e.target.id === 'recsBox') S.recsOpen = e.target.open; }, true);
-document.addEventListener('keydown', e => { if (e.key !== 'Escape') return; if (!$('#sheet').hidden) closeSheet(); else if (menuAbierto()) cerrarMenu(); });
+document.addEventListener('keydown', e => { if (e.key !== 'Escape') return; if (cerrarVisor()) return; if (!$('#sheet').hidden) closeSheet(); else if (menuAbierto()) cerrarMenu(); });
+/* Visor del ticket: la X o tocar fuera de la foto lo cierra; tocar la foto la amplía o la vuelve a encajar */
+$('#visor').addEventListener('click', e => { const v = $('#visor'); if (e.target.closest('.visor-x') || e.target === v){ cerrarVisor(); return; } if (e.target.tagName === 'IMG') v.classList.toggle('zoom'); });
 document.addEventListener('submit', e => {
   if (e.target.id !== 'fQuick') return; e.preventDefault();
   if (!S.cfg) return sheetSetup();
