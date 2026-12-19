@@ -11,7 +11,7 @@ const MODELO = process.env.LECTOR_MODELO || 'claude-opus-5-5';
 const MAX_DIA = Number(process.env.LECTOR_MAX_DIA || 15);   // como mucho tantos tickets al día, por si algo fallara
 const INTENTOS = 3;                                           // un ticket que da error se reintenta hasta 3 veces
 const PRECIO = {'claude-opus-5-5':[4, 20], 'claude-sonnet-5-5':[2, 10], 'claude-haiku-5-5':[0.10, 0.50]}; // $ por millón de tokens (entrada, salida)
-const GRUPOS = ['comida', 'bebida', 'limpieza', 'higiene', 'hogar', 'mascotas', 'bolsa', 'descuento', 'otros'];
+const SECCIONES = ['frescos', 'lacteos', 'despensa', 'dulces', 'congelados', 'bebidas', 'limpieza', 'otros', 'descuento'];
 
 const leerJSON = (f, d) => { try { return JSON.parse(fs.readFileSync(f, 'utf8')); } catch { return d; } };
 const r2 = n => Math.round(n * 100) / 100;
@@ -20,23 +20,27 @@ const hoy = new Intl.DateTimeFormat('sv-SE', {timeZone:'Europe/Madrid'}).format(
 const datos = leerJSON('datos.json', null);
 if (!datos){ console.log('No hay datos.json: nada que leer.'); process.exit(0); }
 const compras = leerJSON('compras.json', null) || {};
-compras.version = 1; compras.tickets ||= {}; compras.uso ||= {};
+compras.version = 2; compras.tickets ||= {}; compras.uso ||= {};
 const movs = Array.isArray(datos.movimientos) ? datos.movimientos : Object.values(datos.movimientos || {});
 
 /* Lo leído de una foto que ya no existe (porque quitaste el ticket o borraste el gasto) se quita */
 for (const ruta of Object.keys(compras.tickets)) if (!fs.existsSync(ruta)){ delete compras.tickets[ruta]; console.log(`Quitado lo leído de ${ruta}: la foto ya no está`); }
 
+/* Los tickets leídos antes de que hubiera secciones se vuelven a leer una vez para ponérselas (si falla, se queda lo que había) */
+const sinSeccion = t => !t.error && Array.isArray(t.productos) && t.productos.some(p => !p.seccion) && (t.intentosSeccion || 0) < INTENTOS;
+const esDescuento = p => p.seccion === 'descuento' || p.grupo === 'descuento';
 const pendientes = movs.filter(m => m && m.tipo === 'gasto' && typeof m.ticket === 'string' && /^tickets\/\d{4}-\d{2}\/[^/]+\.jpg$/.test(m.ticket) && fs.existsSync(m.ticket))
-  .filter(m => { const t = compras.tickets[m.ticket]; return !t || (t.error && (t.intentos || 0) < INTENTOS); })
+  .filter(m => { const t = compras.tickets[m.ticket]; return !t || (t.error && (t.intentos || 0) < INTENTOS) || sinSeccion(t); })
   .sort((a, b) => (a.fecha < b.fecha ? -1 : 1));
 
 const uso = compras.uso[hoy] ||= {lecturas:0, usd:0};
 if (!pendientes.length) console.log('No hay tickets nuevos.');
+else if (pendientes.some(m => compras.tickets[m.ticket] && sinSeccion(compras.tickets[m.ticket]))) console.log(`${pendientes.filter(m => compras.tickets[m.ticket] && sinSeccion(compras.tickets[m.ticket])).length} ticket(s) leídos antes de las secciones se vuelven a leer para ponérselas.`);
 else if (!process.env.ANTHROPIC_API_KEY){ console.log(`Hay ${pendientes.length} ticket(s) por leer, pero falta el secreto ANTHROPIC_API_KEY.`); pendientes.length = 0;
   if (!fs.existsSync('compras.json')) process.exit(0); }  // sin clave no se crea compras.json: así la app no cree que el lector ya funciona
 
 /* Los productos que ya han salido en otros tickets, para que Claude use el mismo nombre y se puedan comparar */
-const conocidos = [...new Set(Object.values(compras.tickets).flatMap(t => (t.productos || []).filter(p => p.grupo !== 'descuento').map(p => p.nombre)))].sort();
+const conocidos = [...new Set(Object.values(compras.tickets).flatMap(t => (t.productos || []).filter(p => !esDescuento(p)).map(p => p.nombre)))].sort();
 
 const SISTEMA = `Lees fotos de tickets de supermercados y tiendas de España (pueden estar en castellano o en catalán) y devuelves sus datos en JSON.
 
@@ -53,8 +57,17 @@ Reglas:
   - "precioUnidad": lo que cuesta una unidad. "importe": lo que se paga por esa línea (cantidad × precio).
   - "tamano" y "unidad" sirven para calcular el precio por litro, por kilo o por unidad: 400 ml son tamano 0.4 y unidad "l"; 500 g son 0.5 y "kg"; 20 cápsulas son 20 y "u". Si no tiene sentido (una bolsa), pon null en los dos.
   - Productos al peso: "cantidad" son los kilos, "precioUnidad" el precio por kilo, "tamano" 1 y "unidad" "kg".
-  - Descuentos, cupones u ofertas: una línea aparte con "grupo" "descuento" e "importe" negativo.
-  - "grupo": ${GRUPOS.join(', ')}.
+  - Descuentos, cupones u ofertas: una línea aparte con "seccion" "descuento" e "importe" negativo.
+  - "seccion": la sección del súper en la que está el producto:
+    - "frescos": fruta, verdura, carne, pescado, charcutería y embutido, y pan del día.
+    - "lacteos": leche, bebidas vegetales (avena, soja, almendra…), yogures, quesos, mantequilla, nata y huevos.
+    - "despensa": harina, arroz, pasta, legumbres, aceite, conservas, salsas, especias, cereales, café, infusiones, azúcar y frutos secos.
+    - "dulces": chocolate, galletas, golosinas, bollería envasada, patatas fritas y otros snacks.
+    - "congelados": congelados, pizzas y platos preparados.
+    - "bebidas": agua, refrescos, zumos, cerveza, vino y licores.
+    - "limpieza": limpieza de la casa, lavavajillas, detergente, papel de cocina e higiénico, film, papel de aluminio, higiene personal y cosmética.
+    - "otros": bolsas, mascotas, bebé y lo que no encaje en ninguna.
+    - "descuento": los descuentos.
 - No copies números de tarjeta, códigos de autorización, números de caja ni datos personales.
 - Si el ticket no se lee bien o no tiene el detalle de productos, pon "legible" a false y explica en "nota" qué pasa. Si se lee bien, "nota" es null.
 - No te inventes nada: lo que no se lea, null.`;
@@ -64,8 +77,8 @@ const ESQUEMA = {type:'object', additionalProperties:false,
   required:['legible', 'nota', 'tienda', 'sucursal', 'fecha', 'hora', 'total', 'productos'],
   properties:{legible:{type:'boolean'}, nota:txt, tienda:txt, sucursal:txt, fecha:{anyOf:[{type:'string', format:'date'}, {type:'null'}]}, hora:txt, total:num,
     productos:{type:'array', items:{type:'object', additionalProperties:false,
-      required:['texto', 'nombre', 'tipo', 'marca', 'grupo', 'cantidad', 'precioUnidad', 'importe', 'tamano', 'unidad'],
-      properties:{texto:{type:'string'}, nombre:{type:'string'}, tipo:{type:'string'}, marca:txt, grupo:{type:'string', enum:GRUPOS},
+      required:['texto', 'nombre', 'tipo', 'marca', 'seccion', 'cantidad', 'precioUnidad', 'importe', 'tamano', 'unidad'],
+      properties:{texto:{type:'string'}, nombre:{type:'string'}, tipo:{type:'string'}, marca:txt, seccion:{type:'string', enum:SECCIONES},
         cantidad:{type:'number'}, precioUnidad:{type:'number'}, importe:{type:'number'}, tamano:num, unidad:{anyOf:[{type:'string', enum:['l', 'kg', 'u']}, {type:'null'}]}}}}}};
 
 const client = pendientes.length ? new Anthropic() : null;
@@ -103,14 +116,15 @@ for (const m of pendientes){
       importeGasto:m.importe, cuadraGasto: l.total != null && Math.abs(l.total - m.importe) < 0.015,
       coste:{entrada, salida:u.output_tokens || 0, usd:Math.round(usd * 10000) / 10000}};
     leidos++;
-    console.log(`Leído ${m.ticket}: ${l.tienda || '?'}, ${productos.length} productos, total ${l.total ?? '?'}; ${entrada} + ${u.output_tokens || 0} tokens, ${usd.toFixed(4)} $`);
+    console.log(`${previo && !previo.error ? 'Vuelto a leer (con secciones)' : 'Leído'} ${m.ticket}: ${l.tienda || '?'}, ${productos.length} productos, total ${l.total ?? '?'}; ${entrada} + ${u.output_tokens || 0} tokens, ${usd.toFixed(4)} $`);
   } catch (e){
     const msg = e instanceof Anthropic.AuthenticationError ? 'La clave de la API no es válida'
       : e instanceof Anthropic.PermissionDeniedError ? 'La clave no tiene permiso o no quedan créditos'
       : e instanceof Anthropic.RateLimitError ? 'Demasiadas peticiones; se reintentará'
       : e instanceof Anthropic.APIError ? `Error de la API (${e.status ?? '?'})` : (e?.message || String(e));
-    compras.tickets[m.ticket] = {gasto:m.id, error:msg, intentos:(previo?.intentos || 0) + 1, ultimoIntento:new Date().toISOString()};
-    console.log(`No se ha podido leer ${m.ticket}: ${msg}`);
+    if (previo && !previo.error){ previo.intentosSeccion = (previo.intentosSeccion || 0) + 1; console.log(`No se ha podido volver a leer ${m.ticket} (se queda lo que había): ${msg}`); }
+    else { compras.tickets[m.ticket] = {gasto:m.id, error:msg, intentos:(previo?.intentos || 0) + 1, ultimoIntento:new Date().toISOString()};
+      console.log(`No se ha podido leer ${m.ticket}: ${msg}`); }
     if (e instanceof Anthropic.AuthenticationError || e instanceof Anthropic.PermissionDeniedError) break; // con la clave mal, no sirve de nada seguir
   }
 }
