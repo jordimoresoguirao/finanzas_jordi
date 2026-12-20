@@ -636,6 +636,10 @@ body.locked{overflow:hidden}
 .secc+.secc{border-top:1px solid var(--line)}
 .secc-l{padding:0 0 6px 24px}
 .card>.btn.wide{margin-top:2px}
+.unir{background:var(--surface-2);border-radius:16px;padding:12px 14px;display:grid;gap:10px}
+.unir p{margin:0;font-size:14px;line-height:1.4}
+.unir .recbtns{display:flex;gap:8px;flex-wrap:nowrap}.unir .recbtns .btn{flex:1;white-space:nowrap;padding-inline:12px}.unir .recbtns .btn.primary{flex:2}
+.btn.sm{padding:8px 12px;font-size:13.5px;min-height:0;flex:none}
 .reparto-dto{margin:2px 0 0;font-size:13px;color:var(--ink-2)}
 .csearch{margin:2px 0 4px}.csearch input{background:var(--surface-2)}
 .pstats{display:grid;grid-template-columns:repeat(auto-fit,minmax(92px,1fr));gap:8px}
@@ -1051,6 +1055,8 @@ function normCfg(d){
   c.sueldo = {pagas:12, extra:0, meses:[6,12], para:'siguiente', irpf:22, ...(c.sueldo||{})};
   c.sueldo.irpf = Number(c.sueldo.irpf); if (!(c.sueldo.irpf >= 0)) c.sueldo.irpf = 22;
   { const d = Number(c.sueldo.avisoDia); c.sueldo.avisoDia = Number.isInteger(d) && d >= 1 && d <= 31 ? d : null; }
+  c.unidos = c.unidos && typeof c.unidos === 'object' && !Array.isArray(c.unidos) ? Object.fromEntries(Object.entries(c.unidos).filter(([k, v]) => k && typeof v === 'string' && v.trim())) : {};
+  c.distintos = Array.isArray(c.distintos) ? c.distintos.filter(x => typeof x === 'string') : [];
   if (c.ipc == null) c.ipc = IPC_DEF;
   c.nombre = c.nombre || 'Jordi';
   return c;
@@ -2032,15 +2038,46 @@ function lecturasCompras(){
   const t = comprasLocal()?.datos?.tickets || {}, porRuta = new Map(S.movs.filter(m => m.ticket).map(m => [m.ticket, m]));
   return Object.entries(t).map(([ruta, l]) => ({ruta, l, m:porRuta.get(ruta), fecha:porRuta.get(ruta)?.fecha})).filter(x => x.m && x.l && !x.l.error && Array.isArray(x.l.productos)).sort(porFechaDesc);
 }
+/* Productos que has dicho que son el mismo (en la ficha de un producto): S.cfg.unidos guarda, para cada nombre en minúsculas,
+   el nombre con el que se queda. Se sigue la cadena por si luego unes ese con otro */
+const claveProd = n => String(n || '').trim().toLowerCase();
+function nombreUnido(n){ const u = S.cfg?.unidos || {}; let nm = String(n || '').trim(), k = claveProd(nm);
+  for (let i = 0; u[k] && i < 10; i++){ nm = String(u[k]).trim(); const s2 = claveProd(nm); if (s2 === k) break; k = s2; } return nm; }
 /* Cada producto con todas las veces que lo has comprado (la última primero) y si ha cambiado de precio desde la vez anterior */
 function productosCompras(lect){
   const map = new Map();
-  for (const x of lect) for (const p of x.l.productos){ const k = String(p.nombre || p.texto || '').trim().toLowerCase(); if (!k || esDto(p)) continue;
-    let e = map.get(k); if (!e) map.set(k, e = {k, nombre:String(p.nombre || p.texto).trim(), seccion:seccionDe(p), tipo:String(p.tipo || '').trim(), compras:[]});
-    e.compras.push({fecha:x.fecha, tienda:x.l.tienda || 'Tienda sin nombre', mov:x.m.id, cantidad:Number(p.cantidad) || 1, precio:Number(p.precioUnidad) || 0, importe:Number(p.importe) || 0, porUnidad:p.porUnidad, unidad:p.unidad, tamano:p.tamano}); }
+  for (const x of lect) for (const p of x.l.productos){ const propio = String(p.nombre || p.texto || '').trim(); if (!propio || esDto(p)) continue;
+    const nombre = nombreUnido(propio), k = claveProd(nombre), tienda = x.l.tienda || 'Tienda sin nombre', otro = claveProd(propio) !== k;
+    let e = map.get(k); if (!e) map.set(k, e = {k, nombre, seccion:seccionDe(p), tipo:String(p.tipo || '').trim(), marca:null, propio:!otro, comoOtro:new Map(), compras:[]});
+    if (!otro && !e.propio){ e.propio = true; e.seccion = seccionDe(p); e.tipo = String(p.tipo || '').trim(); }
+    if (otro){ const o = e.comoOtro.get(claveProd(propio)) || {k:claveProd(propio), nombre:propio, tiendas:new Set()}; o.tiendas.add(tienda); e.comoOtro.set(o.k, o); }
+    else if (!e.marca && p.marca) e.marca = String(p.marca);
+    e.compras.push({fecha:x.fecha, tienda, mov:x.m.id, cantidad:Number(p.cantidad) || 1, precio:Number(p.precioUnidad) || 0, importe:Number(p.importe) || 0, porUnidad:p.porUnidad, unidad:p.unidad, tamano:p.tamano, como: otro ? propio : null}); }
   return [...map.values()].map(e => { e.compras.sort(porFechaDesc); const u = e.compras[0], ant = e.compras.find(c => c.fecha < u.fecha);
     return {...e, ult:u, dif: ant ? r2(u.precio - ant.precio) : 0, ant}; })
     .sort((a, b) => b.compras.length - a.compras.length || porFechaDesc(a.ult, b.ult) || a.nombre.localeCompare(b.nombre, 'es'));
+}
+/* Productos que parecen el mismo: mismo tipo y sección, uno de los dos sin marca en el ticket y casi el mismo precio (un 10 % como mucho).
+   Solo se proponen: tú dices si lo son. Se queda el nombre del que tiene marca o, si no, el que más has comprado */
+function parecidos(todos){
+  const no = new Set(S.cfg?.distintos || []), out = [];
+  for (let i = 0; i < todos.length; i++) for (let j = i + 1; j < todos.length; j++){ const a = todos[i], b = todos[j];
+    if (!a.tipo || a.tipo.toLowerCase() !== b.tipo.toLowerCase() || a.seccion !== b.seccion || (a.marca && b.marca) || alPeso(a.ult) !== alPeso(b.ult)) continue;
+    const pa = a.ult.precio, pb = b.ult.precio; if (!(pa > 0 && pb > 0) || Math.abs(pa - pb) > Math.max(pa, pb) * 0.1 + 0.001) continue;
+    const par = [a.k, b.k].sort().join('|'); if (no.has(par)) continue;
+    const [queda, va] = a.marca && !b.marca ? [a, b] : b.marca && !a.marca ? [b, a] : a.compras.length >= b.compras.length ? [a, b] : [b, a];
+    out.push({queda, va, par}); }
+  return out;
+}
+const dondeTxt = e => `${esc([...new Set(e.compras.map(c => c.tienda))].join(', '))}, ${precioTxt(e.ult)}`;
+const unirHTML = (x, enFicha) => `<div class="unir"><p><b>¿Es el mismo producto?</b> «${esc(x.va.nombre)}» (${dondeTxt(x.va)}) y «${esc(x.queda.nombre)}» (${dondeTxt(x.queda)}).${enFicha ? '' : ` Si lo es, se queda como «${esc(x.queda.nombre)}».`}</p>
+  <div class="recbtns"><button class="btn primary" data-act="p-unir" data-de="${esc(x.va.k)}" data-en="${esc(x.queda.nombre)}">Sí, es el mismo</button><button class="btn ghost" data-act="p-distintos" data-par="${esc(x.par)}">No</button></div></div>`;
+async function unirProductos(de, en){
+  const dest = nombreUnido(en), kd = claveProd(dest); if (!de || claveProd(nombreUnido(de)) === kd) return;
+  const abierta = !$('#sheet').hidden, antes = {...S.cfg.unidos};
+  const ok = await guardar(() => store.setCfg({...S.cfg, unidos:{...S.cfg.unidos, [de]:dest}}), `Unidos: ahora es «${dest}»`,
+    () => guardar(() => store.setCfg({...S.cfg, unidos:antes}), 'Deshecho').then(() => { if (!$('#sheet').hidden) closeSheet(); }));
+  if (ok && abierta) sheetProducto(kd);
 }
 const alPeso = c => c.unidad === 'kg' && c.tamano === 1 && !Number.isInteger(c.cantidad), precioTxt = c => alPeso(c) ? `${eur(c.precio)}/kg` : eur(c.precio);
 const precioUd = c => c.porUnidad && UDS[c.unidad] && !alPeso(c) && Math.abs(c.porUnidad - c.precio) >= 0.005 ? `${eur(c.porUnidad)}/${UDS[c.unidad]}` : '';
@@ -2080,9 +2117,9 @@ function comprasHTML(){
   const fila = e => { const u = e.ult, ud = precioUd(u), d = difPrecio(e);
     return `<button class="row" data-act="producto" data-k="${esc(e.k)}"><span class="r-main"><span class="r-t">${esc(e.nombre)}</span><span class="r-s">${esc(u.tienda)}, ${fechaDM(u.fecha)}${e.compras.length > 1 ? ` · ${e.compras.length} veces` : ''}</span></span><span class="r-v">${precioTxt(u)}${d || ud ? `<small>${d || ud}</small>` : ''}</span></button>`; };
   let cuerpo;
-  if (q){ const lista = todos.filter(e => e.k.includes(q) || e.tipo.toLowerCase().includes(q) || SECC[e.seccion].toLowerCase().includes(q));
+  if (q){ const lista = todos.filter(e => e.k.includes(q) || [...e.comoOtro.keys()].some(k => k.includes(q)) || e.tipo.toLowerCase().includes(q) || SECC[e.seccion].toLowerCase().includes(q));
     cuerpo = lista.length ? `<div class="rows">${lista.map(fila).join('')}</div>` : `<p class="muted">Ningún producto coincide con «${esc(S.cq)}».</p>`; }
-  else cuerpo = `<div class="seccs">${ORDEN_SECC.map(g => { const es = todos.filter(e => e.seccion === g); if (!es.length) return '';
+  else cuerpo = parecidos(todos).slice(0, 2).map(x => unirHTML(x)).join('') + `<div class="seccs">${ORDEN_SECC.map(g => { const es = todos.filter(e => e.seccion === g); if (!es.length) return '';
     const abierta = S.cAbre?.has(g), tipos = [...new Set(es.map(e => (e.tipo || e.nombre).toLowerCase()))], muestra = cap(tipos.join(', '));
     return `<div class="secc${abierta ? ' open' : ''}"><button class="row secc-h" data-act="c-secc" data-s="${g}" aria-expanded="${!!abierta}"><i class="sw" style="background:var(--cs-${g})"></i><span class="r-main"><span class="r-t">${SECC[g]}</span><span class="r-s">${esc(muestra)}</span></span><span class="r-v">${es.length}</span>${ic('down', 18, 2.4)}</button>
       ${abierta ? `<div class="rows secc-l">${es.map(fila).join('')}</div>` : ''}</div>`; }).join('')}</div>`;
@@ -2099,19 +2136,30 @@ function sheetTickets(ym){
 }
 /* Un producto: cuánto lo has pagado cada vez y dónde sale más barato */
 function sheetProducto(k){
-  const e = productosCompras(lecturasCompras()).find(x => x.k === k); if (!e) return;
+  const todos = productosCompras(lecturasCompras()), e = todos.find(x => x.k === k); if (!e) return;
+  const sug = parecidos(todos).filter(x => x.va === e || x.queda === e);
   const cs = e.compras, min = cs.reduce((a, c) => c.precio < a.precio ? c : a, cs[0]), maxc = cs.reduce((a, c) => c.precio > a.precio ? c : a, cs[0]);
   const tiendas = [...cs.reduce((m, c) => { const t = m.get(c.tienda); if (!t || c.precio < t.precio) m.set(c.tienda, c); return m; }, new Map()).values()].sort((a, b) => a.precio - b.precio);
   const uds = c => c.cantidad !== 1 ? `${new Intl.NumberFormat('es-ES', {maximumFractionDigits:3}).format(c.cantidad)}${alPeso(c) ? ' kg' : ''} × ${precioTxt(c)}` : '';
   openSheet(e.nombre, `<div class="form">
     <p class="lead">${cs.length === 1 ? `Lo compraste el ${fechaDM(e.ult.fecha)} en ${esc(e.ult.tienda)}.` : `Lo has comprado ${cs.length} veces. La última, el ${fechaDM(e.ult.fecha)} en ${esc(e.ult.tienda)}.`}</p>
     <div class="pstats"><div><span>Último precio</span><b>${precioTxt(e.ult)}</b></div>${cs.length > 1 && maxc.precio - min.precio >= 0.005 ? `<div><span>Más barato</span><b class="pos">${precioTxt(min)}</b></div><div><span>Más caro</span><b>${precioTxt(maxc)}</b></div>` : ''}</div>
-    ${cs.length > 1 && maxc.precio - min.precio < 0.005 ? `<p class="muted">Siempre lo has pagado a ${precioTxt(min)}.</p>` : ''}
+    ${cs.length > 1 && maxc.precio - min.precio < 0.005 ? `<p class="muted">Siempre lo has pagado a ${precioTxt(min)}${tiendas.length > 1 ? `, en ${esc(new Intl.ListFormat('es', {type:'conjunction'}).format(tiendas.map(c => c.tienda)))}` : ''}.</p>` : ''}
     ${precioUd(e.ult) ? `<p class="muted">Sale a ${precioUd(e.ult)}.</p>` : ''}
     ${e.ant && Math.abs(e.dif) >= 0.01 ? `<p class="note ${e.dif > 0 ? 'warn' : 'good'}">${e.dif > 0 ? 'Ha subido' : 'Ha bajado'} ${eur(Math.abs(e.dif))} desde el ${fechaDM(e.ant.fecha)} (${precioTxt(e.ant)} en ${esc(e.ant.tienda)}).</p>` : ''}
-    ${tiendas.length > 1 ? `<div><h3 class="section-t">Dónde te sale más barato</h3><div class="rows">${tiendas.map((c, i) => `<div class="row"><span class="r-main"><span class="r-t">${esc(c.tienda)}</span><span class="r-s">${fechaDM(c.fecha)}</span></span><span class="r-v ${i === 0 ? 'pos' : ''}">${precioTxt(c)}</span></div>`).join('')}</div></div>` : ''}
-    <div><h3 class="section-t">Cada vez que lo has comprado</h3><div class="rows">${cs.map(c => `<button class="row" data-act="edit-mov" data-id="${esc(c.mov)}"><span class="r-main"><span class="r-t">${cap(fechaCorta(c.fecha))}</span><span class="r-s">${esc([c.tienda, uds(c), precioUd(c)].filter(Boolean).join(' · '))}</span></span><span class="r-v">${eur(c.importe)}</span></button>`).join('')}</div></div>
+    ${tiendas.length > 1 && tiendas.at(-1).precio - tiendas[0].precio >= 0.005 ? `<div><h3 class="section-t">Dónde te sale más barato</h3><div class="rows">${tiendas.map((c, i) => `<div class="row"><span class="r-main"><span class="r-t">${esc(c.tienda)}</span><span class="r-s">${fechaDM(c.fecha)}</span></span><span class="r-v ${i === 0 ? 'pos' : ''}">${precioTxt(c)}</span></div>`).join('')}</div></div>` : ''}
+    <div><h3 class="section-t">Cada vez que lo has comprado</h3><div class="rows">${cs.map(c => `<button class="row" data-act="edit-mov" data-id="${esc(c.mov)}"><span class="r-main"><span class="r-t">${cap(fechaCorta(c.fecha))}</span><span class="r-s">${esc([c.tienda, uds(c), precioUd(c), c.como ? `en el ticket: «${c.como}»` : ''].filter(Boolean).join(' · '))}</span></span><span class="r-v">${eur(c.importe)}</span></button>`).join('')}</div></div>
+    ${sug.map(x => unirHTML(x, true)).join('')}
+    ${e.comoOtro.size ? `<div><h3 class="section-t">Lo has unido con</h3><div class="rows">${[...e.comoOtro.values()].map(o => `<div class="row"><span class="r-main"><span class="r-t">${esc(o.nombre)}</span><span class="r-s">${esc([...o.tiendas].join(', '))}</span></span><button class="btn ghost sm" data-act="p-separar" data-k="${esc(o.k)}" data-en="${esc(e.k)}">Separar</button></div>`).join('')}</div></div>` : ''}
+    <button class="btn ghost wide" data-act="p-elegir" data-k="${esc(e.k)}">Es el mismo que otro producto…</button>
   </div>`);
+}
+/* Unir un producto con otro que elijas: se queda el nombre del que elijas */
+function sheetUnirElegir(k){
+  const todos = productosCompras(lecturasCompras()), e = todos.find(x => x.k === k); if (!e) return;
+  const otros = todos.filter(x => x !== e).sort((a, b) => (b.seccion === e.seccion) - (a.seccion === e.seccion) || ORDEN_SECC.indexOf(a.seccion) - ORDEN_SECC.indexOf(b.seccion) || a.nombre.localeCompare(b.nombre, 'es'));
+  openSheet('¿Con cuál es el mismo?', `<div class="form"><p class="lead">«${esc(e.nombre)}» pasará a ser el que elijas, con su nombre. Lo puedes separar luego desde su ficha.</p>
+    <div class="rows">${otros.map(x => `<button class="row" data-act="p-unir" data-de="${esc(e.k)}" data-en="${esc(x.nombre)}"><i class="sw" style="background:var(--cs-${x.seccion})"></i><span class="r-main"><span class="r-t">${esc(x.nombre)}</span><span class="r-s">${dondeTxt(x)}</span></span></button>`).join('')}</div></div>`);
 }
 const ajRow = (act, t, s, v = '', extra = '') => `<button class="prow" data-act="${act}" ${extra}><span class="lrow-main"><span class="lrow-t">${t}</span>${s ? `<span class="lrow-s">${s}</span>` : ''}</span><span class="lrow-v">${v}<span class="chev">›</span></span></button>`;
 const btnAnadir = (act, que) => `<button class="rbtn" data-act="${act}" aria-label="Añadir ${que}">${ic('plus')}</button>`;
@@ -2351,7 +2399,7 @@ function sheetMov(m, pre = {}){
       tkSondeoT = setTimeout(() => { tkSondeoT = 0; if (!vivo()) return; tkSondeos++; cargarCompras(true).then(() => vivo() && tkLee()); }, 20e3); };
     const tkLinea = p => { const imp = eur(p.importe), cant = Number(p.cantidad) || 1, alPeso = p.unidad === 'kg' && p.tamano === 1 && !Number.isInteger(cant);
       const sub = [alPeso ? `${num(cant)} kg × ${eur(p.precioUnidad)}/kg` : cant !== 1 ? `${num(cant)} × ${eur(p.precioUnidad)}` : '', !alPeso && p.porUnidad && UD[p.unidad] && Math.abs(p.porUnidad - p.precioUnidad) >= 0.005 ? `${eur(p.porUnidad)}/${UD[p.unidad]}` : ''].filter(Boolean).join(' · ');
-      return `<li${p.importe < 0 ? ' class="lee-dto"' : ''}><span><b>${esc(p.nombre || p.texto)}</b>${sub ? `<small>${esc(sub)}</small>` : ''}</span><span class="num">${imp}</span></li>`; };
+      return `<li${p.importe < 0 ? ' class="lee-dto"' : ''}><span><b>${esc(nombreUnido(p.nombre || p.texto))}</b>${sub ? `<small>${esc(sub)}</small>` : ''}</span><span class="num">${imp}</span></li>`; };
     const tkLectura = l => { const ps = Array.isArray(l.productos) ? l.productos : [], n = ps.filter(p => !esDto(p)).length, imp = parseImporte(q('#mImporte').value);
       let h = `<p class="lee-cab"><b>Leído del ticket</b><span>${esc([l.tienda, n ? `${n} producto${n === 1 ? '' : 's'}` : '', l.total != null ? eur(l.total) : ''].filter(Boolean).join(' · '))}</span></p>`;
       if (!l.legible) h += `<p class="note warn">No se ha podido leer bien.${l.nota ? ' ' + esc(l.nota) : ''}</p>`;
@@ -3551,6 +3599,12 @@ const ACT = {
   producto: b => sheetProducto(b.dataset.k),
   'c-secc': b => { const g = b.dataset.s, a = S.cAbre ||= new Set(); a.has(g) ? a.delete(g) : a.add(g); render(); },
   'c-tickets': b => sheetTickets(b.dataset.ym),
+  'p-unir': b => unirProductos(b.dataset.de, b.dataset.en),
+  'p-elegir': b => sheetUnirElegir(b.dataset.k),
+  'p-distintos': b => { const abierta = !$('#sheet').hidden, k = abierta ? $('#sheet [data-act=p-elegir]')?.dataset.k : null;
+    guardar(() => store.setCfg({...S.cfg, distintos:[...new Set([...S.cfg.distintos, b.dataset.par])]}), 'Vale, no los uno').then(() => { if (k) sheetProducto(k); }); },
+  'p-separar': b => { const u = {...S.cfg.unidos}; delete u[b.dataset.k]; const par = [b.dataset.k, b.dataset.en].sort().join('|');
+    guardar(() => store.setCfg({...S.cfg, unidos:u, distintos:[...new Set([...S.cfg.distintos, par])]}), 'Separados').then(() => sheetProducto(b.dataset.en)); },
   'ver-compras': b => { const cur = ymOf(hoyISO()); S.mes = b.dataset.ym === cur ? null : b.dataset.ym; closeSheet(); ir('aj-compras', true); },
   'lectura-si': () => cerrarLectura(true), 'lectura-no': () => cerrarLectura(false),
   'sheet-sobre': () => sheetSobre(), 'sheet-sueldo': () => sheetSueldo(), 'sheet-cats': () => sheetCats(),
