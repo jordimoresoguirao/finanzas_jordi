@@ -1050,6 +1050,7 @@ function normCfg(d){
   c.sobre = {importe:0, dia:1, cuenta:'', origen:'', ...(c.sobre||{})}; c.sobre.importe = Number(c.sobre.importe)||0; c.sobre.dia = Number(c.sobre.dia); if (!(c.sobre.dia >= 0 && c.sobre.dia <= 6)) c.sobre.dia = 1;
   c.sueldo = {pagas:12, extra:0, meses:[6,12], para:'siguiente', irpf:22, ...(c.sueldo||{})};
   c.sueldo.irpf = Number(c.sueldo.irpf); if (!(c.sueldo.irpf >= 0)) c.sueldo.irpf = 22;
+  { const d = Number(c.sueldo.avisoDia); c.sueldo.avisoDia = Number.isInteger(d) && d >= 1 && d <= 31 ? d : null; }
   if (c.ipc == null) c.ipc = IPC_DEF;
   c.nombre = c.nombre || 'Jordi';
   return c;
@@ -1337,7 +1338,11 @@ function esperada(rc, hoy){
   if (ult){ const min = addDays(ult.fecha, 20); for (let g = 0; g < 3 && exp < min; g++){ ym = addMonths(ym, 1); exp = fechaPago(ym, rc.dia); } }
   return {exp, ult};
 }
-function nominaPendiente(rc, hoy){ const p = esperada(rc, hoy); return addDays(p.exp, -4) <= hoy ? p : null; }
+/* Desde qué día se pregunta si ya ha llegado: el que pongas en Ajustes → Sueldo y pagas (el de ese día más cercano a cuando se espera)
+   o, si no pones ninguno, 4 días antes de cuando suele llegar */
+function desdeNomina(exp){ const d = S.cfg?.sueldo?.avisoDia; if (!d) return addDays(exp, -4);
+  return [-1, 0, 1].map(k => fechaPago(addMonths(ymOf(exp), k), d)).sort((a, b) => Math.abs(diffDays(a, exp)) - Math.abs(diffDays(b, exp)))[0]; }
+function nominaPendiente(rc, hoy){ const p = esperada(rc, hoy); return desdeNomina(p.exp) <= hoy ? p : null; }
 /* Próximos cobros y pagos fijos */
 function proximos(hoy, dias = 35){
   const fin = addDays(hoy, dias), out = [], dc = deudasCtx(), cur = ymOf(hoy);
@@ -2790,6 +2795,7 @@ function sheetInicio(){
 /* Sueldo, pagas e IPC */
 function sheetSueldo(){
   const c = S.cfg, su = c.sueldo, st = {pagas:Number(su.pagas) === 14 ? 14 : 12, meses:new Set(su.meses || [6,12]), para: su.para === 'mismo' ? 'mismo' : 'siguiente'};
+  const nomVar = S.recs.find(r => r.variable && r.tipo === 'ingreso' && r.activo !== false), diaDef = nomVar ? Number(addDays(fechaPago(ymOf(hoyISO()), nomVar.dia), -4).slice(8)) : null;
   openSheet('Sueldo y pagas', `<form id="fSu" class="form" novalidate>
     <div class="fld"><label for="suNom">Tu nombre</label><input id="suNom" autocomplete="off" value="${esc(c.nombre)}"></div>
     <div class="fld"><label for="suCta">Cuenta de la nómina y los fijos</label><select id="suCta">${optsCuentas()}</select></div>
@@ -2797,6 +2803,7 @@ function sheetSueldo(){
     <div id="suExW" class="form"><div class="fld"><label for="suEx">Importe de cada paga extra</label><div class="amount sm"><input id="suEx" inputmode="decimal" placeholder="0" value="${su.extra ? fmtIn(su.extra) : ''}"><span>€</span></div></div>
       <div class="fld"><span class="lbl">Meses en que la cobras</span><div class="chips monthchips" id="suM">${MESES_C.map((m,i) => `<button type="button" class="chip" data-m="${i+1}">${m}</button>`).join('')}</div></div></div>
     <div class="fld"><span class="lbl">La nómina que cobras a final de mes es para</span><div class="seg" id="suPara"><button type="button" data-v="siguiente">El mes siguiente</button><button type="button" data-v="mismo">Ese mismo mes</button></div><span class="note">Con «El mes siguiente», la nómina que cobras a partir del día 15 cuenta en los números del mes siguiente, que es el que paga. Al anotarla puedes cambiarlo.</span></div>
+    ${nomVar ? `<div class="fld"><label for="suAviso">Pregúntame si he cobrado la nómina desde el día</label><div class="amount sm"><input id="suAviso" inputmode="numeric" maxlength="2" placeholder="${diaDef}" value="${su.avisoDia || ''}"><span style="white-space:nowrap">de cada mes</span></div><span class="note">Si lo dejas vacío, te lo pregunto 4 días antes del día en que suele llegar: desde el ${diaDef}, porque suele llegar hacia el ${nomVar.dia}.</span></div>` : ''}
     <p class="note">La nómina se cambia en Movimientos → Fijos. Ahí puedes marcar si cambia cada mes.</p>
     <div class="fld"><label for="suIrpf">Tu IRPF</label><div class="amount sm"><input id="suIrpf" inputmode="decimal" value="${fmtIn(su.irpf)}"><span>%</span></div><span class="note">Lo que te retienen en la nómina. Se usa para el coste de los billetes STBY con pago en especie.</span></div>
     <div class="fld"><label for="suIpc">IPC anual (subida de precios)</label><div class="amount sm"><input id="suIpc" inputmode="decimal" value="${fmtIn(ipcAnual())}"><span>%</span></div><span class="note">Último dato publicado: ${fmtIn(IPC_DEF)} % (${IPC_FUENTE}).</span></div>
@@ -2811,7 +2818,9 @@ function sheetSueldo(){
       e.preventDefault(); const ex = q('#suEx').value.trim() ? parseImporte(q('#suEx').value) : 0, ipc = parseImporte(q('#suIpc').value);
       if (!(ex >= 0)){ q('.err').textContent = 'El importe de la paga extra no es válido.'; return; } if (!(ipc > -10 && ipc < 100)){ q('.err').textContent = 'Escribe el IPC como porcentaje, por ejemplo 4,9.'; return; }
       const irpf = parseImporte(q('#suIrpf').value); if (!(irpf >= 0 && irpf < 60)){ q('.err').textContent = 'Escribe el IRPF como porcentaje, por ejemplo 22.'; return; }
-      const nuevo = {...c, nombre:q('#suNom').value.trim() || 'Jordi', cuentaPrincipal:q('#suCta').value, ipc:r2(ipc), sueldo:{pagas:st.pagas, extra:r2(ex), meses:[...st.meses].sort((a,b) => a - b), para:st.para, irpf:r2(irpf)}};
+      const avTxt = (q('#suAviso')?.value || '').trim(), aviso = avTxt ? Number(avTxt) : null;
+      if (avTxt && !(Number.isInteger(aviso) && aviso >= 1 && aviso <= 31)){ q('.err').textContent = 'Escribe el día en que quieres que te pregunte por la nómina: un número del 1 al 31.'; return; }
+      const nuevo = {...c, nombre:q('#suNom').value.trim() || 'Jordi', cuentaPrincipal:q('#suCta').value, ipc:r2(ipc), sueldo:{pagas:st.pagas, extra:r2(ex), meses:[...st.meses].sort((a,b) => a - b), para:st.para, irpf:r2(irpf), avisoDia: q('#suAviso') ? aviso : (su.avisoDia || null)}};
       closeSheet(); guardar(() => store.setCfg(nuevo), 'Guardado');
     });
   });
