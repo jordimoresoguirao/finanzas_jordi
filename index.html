@@ -1282,13 +1282,14 @@ function porPagar(ym, hoy){
    lo que va a ahorro e inversión se cuenta aparte y el STBY va por su lado (su pantalla y su hucha).
    Es también el ahorro neto del mes en curso en Análisis → Futuro. */
 function realMes(ym){
-  const cm = ctasMap(), sb = S.cfg.sobre, R = {ing:0, gas:0, huchas:0, ahorro:0, hIn:0, hOut:0, hStby:0, sacado:0, sacPool:0, devuelto:0, devPool:0}, sacadoDe = {};
+  const cm = ctasMap(), sb = S.cfg.sobre, R = {ing:0, nom:0, gas:0, huchas:0, ahorro:0, hIn:0, hOut:0, hStby:0, sacado:0, sacPool:0, devuelto:0, devPool:0}, sacadoDe = {}, nomF = [], stbyDe = {};
+  const hStby = new Set(S.stby.map(t => t.hucha).filter(Boolean));
   const esStby = m => !!m.stby || m.cat === 'stby' || m.cat === 'stby-g';
   const hucha = id => cm[id]?.tipo === 'hucha' && id !== sb.origen, ahorro = id => esAhorro(cm[id]);
   /* Del STBY solo cuenta recuperar de la hucha el IRPF que te quitaron en la nómina: compensa esa nómina más baja */
   for (const m of S.movs){
     if (mesDe(m) !== ym || (esStby(m) && !String(m.id).startsWith('stby-i-'))) continue;
-    if (m.tipo === 'ingreso') R.ing += m.importe;
+    if (m.tipo === 'ingreso'){ R.ing += m.importe; if (m.cat === 'nomina'){ R.nom += m.importe; nomF.push(m.fecha); } }
     else if (m.tipo === 'gasto'){ if (!hucha(m.cuenta)) R.gas += m.importe; }   /* lo que pagas desde una hucha ya contó al apartarlo */
     else if (m.tipo === 'traspaso'){
       /* Lo que sacas de tus ahorros (Trade Republic, MyInvestor…) no es dinero de la nómina: no cuenta como apartado en una hucha
@@ -1297,7 +1298,9 @@ function realMes(ym){
       if (deAh){ R.sacado += m.importe; if (!hucha(m.hacia)) R.sacPool += m.importe; const n = cm[m.desde].nombre; sacadoDe[n] = (sacadoDe[n] || 0) + m.importe; }
       else if (aAh && !m.rec){ R.devuelto += m.importe; if (!hucha(m.desde)) R.devPool += m.importe; }
       if (!deAh && !aAh){
-        if (hucha(m.hacia) && !hucha(m.desde)){ R.huchas += m.importe; R.hIn += m.importe; } else if (hucha(m.desde) && !hucha(m.hacia)){ R.huchas -= m.importe; R.hOut += m.importe; if (String(m.id).startsWith('stby-i-')) R.hStby += m.importe; }
+        if (hucha(m.hacia) && !hucha(m.desde)){ R.huchas += m.importe; R.hIn += m.importe; } else if (hucha(m.desde) && !hucha(m.hacia)){ R.huchas -= m.importe; R.hOut += m.importe;
+          /* Lo que pasas de la hucha del STBY a tus cuentas (el IRPF de la nómina): cuenta como dinero del STBY, sea de la tarjeta de la nómina o un traspaso normal */
+          if (String(m.id).startsWith('stby-i-') || hStby.has(m.desde)){ R.hStby += m.importe; const n = S.stby.find(t => t.id === m.stby)?.persona || String(m.detalle || '').replace(/^STBY · IRPF · /, '') || `traspaso del ${fechaDM(m.fecha)}`; stbyDe[n] = (stbyDe[n] || 0) + m.importe; } }
       }
       if (aAh) R.ahorro += m.importe; else if (ahorro(m.desde) && !ahorro(m.hacia)) R.ahorro -= m.importe;
     }
@@ -1306,6 +1309,7 @@ function realMes(ym){
   R.deAhorro = r2(Math.max(0, R.sacPool - R.devPool));        /* lo que entra en el mes desde tus ahorros */
   R.usado = r2(Math.max(0, R.sacado - R.devuelto));           /* lo que has sacado de tus ahorros y no has devuelto */
   R.sacadoDe = Object.keys(sacadoDe);
+  R.nomF = nomF.sort(); R.stbyDe = Object.entries(stbyDe).map(([n, v]) => ({n, v:r2(v)}));
   R.neto = r2(R.ing + R.deAhorro - R.gas - R.huchas);
   return R;
 }
@@ -1944,7 +1948,8 @@ function proyeccion(conIpc){
   const hoy = hoyISO(), cur = ymOf(hoy), im = ipcMes(), rows = []; let acum = 0;
   for (let k = 0; k < 12; k++){
     const ym = addMonths(cur, k), h = habitualMes(ym, ctx(), conIpc ? Math.pow(1+im, k) : 1); let neto = h.neto, row = {ym, ...h};
-    if (k === 0){ const r = realMes(cur); neto = sobraMes(hoy).sobra; row.real = r.neto; row.actual = true; }
+    const st = realMes(ym).hStby; if (st) row.stby = st;
+    if (k === 0){ const r = realMes(cur); neto = sobraMes(hoy).sobra; row.real = r.neto; row.actual = true; } else if (st) neto = r2(neto + st);
     acum = r2(acum + neto); rows.push({...row, neto, acum});
   }
   const first = primerMes(), hist = [];
@@ -1982,7 +1987,11 @@ function destAhorro(ym){
 function detalleMes(ym, rows){
   const cur = rows[0].ym, fila = (k, v, cls = '') => `<div class="${cls}"><dt>${k}</dt><dd>${eur(v)}</dd></div>`;
   /* El IRPF del STBY que recuperas de su hucha compensa la nómina más baja: se enseña dentro de «Entró». Las huchas, solo lo apartado */
-  const entro = (ing, R) => R.hStby ? `<div><dt>Entró<small>incluye ${eur(R.hStby)} del IRPF del STBY</small></dt><dd>${eur(r2(ing + R.hStby))}</dd></div>` : fila('Entró', ing);
+  /* Lo que entra, por separado: la nómina (con su fecha), otros ingresos y lo que pasaste de la hucha del STBY */
+  const lst = xs => xs.map((x, i) => `${i && i === xs.length - 1 ? ' y ' : i ? ', ' : ''}${x}`).join('');
+  const nomK = R => `Nómina${R.nomF.length ? ` del ${lst(R.nomF.map(fechaDM))}` : ''}`;
+  const stby = R => R.hStby ? `<div><dt>Del STBY<small>${R.stbyDe.length === 1 ? `De la hucha, por ${esc(R.stbyDe[0].n)}` : `De la hucha: ${esc(lst(R.stbyDe.map(x => `${x.n} ${eur(x.v)}`)))}`}</small></dt><dd>${eur(R.hStby)}</dd></div>` : '';
+  const entro = (ing, R) => { const otros = r2(ing - R.nom); return (R.nom ? fila(nomK(R), R.nom) : '') + (otros ? fila(R.nom ? 'Otros ingresos' : 'Entró', otros) : '') + stby(R); };
   const huchas = (R, pasado) => { const out = r2(R.hOut - R.hStby); return (R.hIn ? fila(pasado ? 'Apartaste en huchas' : 'Apartado en huchas', -R.hIn) : '') + (out ? fila(pasado ? 'Sacaste de huchas' : 'Sacado de huchas', out) : ''); };
   let titulo, dl, total, verbo;
   if (ym < cur){
@@ -1994,13 +2003,14 @@ function detalleMes(ym, rows){
     const RM = realMes(ym); dl = entro(M.ing, RM) + (M.pendIng ? fila('Falta por cobrar', M.pendIng) : '') + (M.deAhorro ? fila('De tus ahorros', M.deAhorro) : '') + fila('Gastado', -M.gas) + huchas(RM, false)
        + (M.pend ? `<div><dt>Falta por pagar<small>${falta.join(', ')}</small></dt><dd>${eur(-M.pend)}</dd></div>` : '');
   } else {
-    const r = rows.find(x => x.ym === ym), n = recargasEnMes(ym, Number(S.cfg.sobre.dia) || 0); titulo = 'previsto'; verbo = 'irán'; total = ['Te sobrará', r.neto];
-    dl = fila('Ingresos', r.ing) + (r.plIng ? fila('Ingresos planificados', r.plIng) : '') + fila('Fijos, préstamo y huchas', -(r.gas - r.sobre))
+    const r = rows.find(x => x.ym === ym), n = recargasEnMes(ym, Number(S.cfg.sobre.dia) || 0), RF = realMes(ym); titulo = 'previsto'; verbo = 'irán'; total = ['Te sobrará', r.neto];
+    const ingK = !RF.nom ? 'Ingresos' : Math.abs(r.ing - RF.nom) < .005 ? `${nomK(RF)}<small>Ya la has cobrado</small>` : `Ingresos<small>Con la ${nomK(RF).toLowerCase()}, que ya has cobrado</small>`;
+    dl = `<div><dt>${ingK}</dt><dd>${eur(r.ing)}</dd></div>` + stby(RF) + (r.plIng ? fila('Ingresos planificados', r.plIng) : '') + fila('Fijos, préstamo y huchas', -(r.gas - r.sobre))
        + (r.sobre ? `<div><dt>Sobre<small>${n} ${diaPl(S.cfg.sobre.dia)}</small></dt><dd>${eur(-r.sobre)}</dd></div>` : '') + (r.plGas ? fila('Gastos planificados', -r.plGas) : '');
   }
   const dest = destAhorro(ym), pos = dest.filter(x => x.v > 0), tot = r2(pos.reduce((a, x) => a + x.v, 0)), sac = dest.filter(x => x.v < 0);
   const lista = xs => xs.map((x, i) => `${i && i === xs.length - 1 ? ' y ' : i ? ', ' : ''}${eur(Math.abs(x.v))} ${x.v > 0 ? 'a' : 'de'} ${esc(x.n)}`).join('');
-  const nota = (pos.length ? `<p>De eso, ${pos.length === 1 ? `${eur(tot)} ${verbo} a ${esc(pos[0].n)}` : `${eur(tot)} ${verbo} a ahorro: ${lista(pos)}`}.</p>` : '')
+  const nota = (pos.length ? `<p>${total[1] < 0 ? 'Además' : 'De eso'}, ${pos.length === 1 ? `${eur(tot)} ${verbo} a ${esc(pos[0].n)}` : `${eur(tot)} ${verbo} a ahorro: ${lista(pos)}`}.</p>` : '')
              + (sac.length ? `<p>Sacaste ${lista(sac)}.</p>` : '');
   return `<div class="calc"><h3 class="section-t">${cap(mesNombre(ym))}, ${titulo}</h3><dl>${dl}${fila(total[0], total[1], 'tot')}</dl>${nota}</div>`;
 }
@@ -2021,6 +2031,7 @@ function vFuturo(){
     <p class="muted">Con los precios de hoy.${menosIpc >= 1 ? ` Si los precios suben como el IPC (${fmtIn(ipcAnual())} % al año), el sobre y tus gastos fijos costarán algo más: en 12 meses ahorrarías unos ${eur(menosIpc, {dec:0})} menos.` : ''}</p>
     <div class="tscroll"><table class="ptable"><thead><tr><th scope="col"><span class="sr">Concepto</span></th>${rows.map(r => `<th scope="col">${cap(mesCorto(r.ym))}${r.actual ? '<small>en curso</small>' : ''}</th>`).join('')}</tr></thead><tbody>
       <tr><th scope="row">Ingresos previstos<small>nómina y pagas extra</small></th>${rows.map(r => cell(r.ing, {cur:r.actual})).join('')}</tr>
+      ${rows.some(r => r.stby) ? `<tr><th scope="row">+ Del STBY<small>lo que pasaste de la hucha</small></th>${rows.map(r => cell(r.stby, {cur:r.actual})).join('')}</tr>` : ''}
       <tr><th scope="row">+ Ingresos planificados</th>${rows.map(r => cell(r.plIng, {cur:r.actual})).join('')}</tr>
       <tr><th scope="row">Gastos fijos<small>con préstamo y huchas</small></th>${rows.map(r => cell(r.gas - r.sobre ? -(r.gas - r.sobre) : 0, {cur:r.actual})).join('')}</tr>
       <tr><th scope="row">Sobre<small>según las recargas del mes</small></th>${rows.map(r => { const dS = Number(S.cfg.sobre.dia) || 0, n = recargasEnMes(r.ym, dS); return r.sobre ? `<td class="${r.actual ? 'cur' : ''}">${eur(-r.sobre, {dec:0})}<small>${n} ${diaPl(dS)}</small></td>` : `<td class="dim ${r.actual ? 'cur' : ''}">—</td>`; }).join('')}</tr>
