@@ -1563,11 +1563,12 @@ function irpfPendiente(){
   const ym = ymOf(nom.fecha);
   return {nom, ts: S.stby.filter(t => irpfDeBillete(t) && ymNominaStby(t) <= ym).sort((a,b) => vueloStby(a) < vueloStby(b) ? -1 : 1)};
 }
+const irpfUltNomina = () => { const t = S.stby.filter(t => t.irpfOk && t.irpfNomina && t.especie > 0).sort((a,b) => a.irpfNomina < b.irpfNomina ? 1 : -1)[0]; return t ? Number(t.irpf) : irpfAjustes(); };
 const pctIrpf = () => { const v = ($('#irpfPct')?.value || '').trim(); return v ? parseImporte(v) : NaN; };
 const pctValido = v => v >= 0 && v < 100;
 function vStbyIrpf(){
   const {nom, ts} = irpfPendiente(); if (!ts.length) return '';
-  const sel = S.irpfSel ||= new Set(ts.map(t => t.id)), pct = S.irpfPct ?? irpfAjustes();
+  const sel = S.irpfSel ||= new Set(ts.map(t => t.id)), pct = S.irpfPct ?? irpfUltNomina();
   return `<section class="card nudge" id="irpfCard"><div style="display:grid;gap:6px"><h2 class="big">El STBY de tu nómina</h2><p class="muted">En la nómina del ${fechaDM(nom.fecha)} viene el pago en especie de tus vuelos de ${mesesVuelo(ts)}. Mira qué IRPF pone y escríbelo aquí: cambia de una nómina a otra.</p></div>
     <div class="form"><div class="fld" style="max-width:220px"><label for="irpfPct">IRPF de esta nómina</label><div class="amount sm"><input id="irpfPct" inputmode="decimal" value="${fmtIn(pct)}"><span>%</span></div></div></div>
     <div style="display:grid;gap:10px">${ts.map(t => `<label class="check"><input type="checkbox" data-irpf="${esc(t.id)}" ${sel.has(t.id) ? 'checked' : ''}><span><b>${esc(t.persona)}</b>${t.detalle ? `, ${esc(t.detalle)}` : ''}: ${eur(t.especie)} en especie × <span data-irpfp>${pctTxt(pct)}</span> = <b data-irpfv="${esc(t.id)}">${eur(r2(t.especie * pct / 100))}</b></span></label>`).join('')}</div>
@@ -1589,14 +1590,14 @@ function pintaIrpf(){
   const x = irpfEstado(ts, sel, pct); b.disabled = !x.listo; b.textContent = x.boton; $('#irpfNota').textContent = x.nota;
 }
 /* Marca los billetes elegidos con el IRPF de esta nómina, recupera ese IRPF de la hucha (traspaso a la cuenta de la nómina) y da la nómina por revisada.
-   Ese IRPF pasa a ser el de Ajustes, para calcular los próximos billetes */
+   El IRPF de Ajustes no cambia: es el que usas para lo que cobras */
 async function cerrarIrpf(mover){
   const {nom, ts} = irpfPendiente(); if (!nom) return;
   const pct = pctIrpf(); if (mover && !pctValido(pct)){ pintaIrpf(); $('#irpfPct')?.focus(); return; }
   const sel = mover ? ts.filter(t => S.irpfSel?.has(t.id)) : [], dest = S.cfg.cuentaPrincipal, v = r2(sel.reduce((a,t) => a + devolverIrpf(t, pct), 0));
   const ok = await guardar(async () => {
     for (const t of sel){ const d = {...strip(t), irpf:r2(pct), irpfOk:true, irpfNomina:nom.fecha}; await store.set('stby', t.id, d); await syncStbyMovs(t.id, d, hoyISO()); }
-    await store.setCfg({...S.cfg, stbyRevisado:nom.fecha, ...(sel.length ? {sueldo:{...S.cfg.sueldo, irpf:r2(pct)}} : {})});
+    await store.setCfg({...S.cfg, stbyRevisado:nom.fecha});
   }, !mover ? 'Hecho. Te volveré a preguntar en la próxima nómina' : v > 0 ? `Pasados ${eur(v)} a ${ctaNombre(dest)}` : 'Apuntado el IRPF del STBY');
   if (ok){ S.irpfSel = null; S.irpfPct = null; }
 }
@@ -2266,7 +2267,7 @@ function cerrarMenu(sinAnim){
 const stbyPend = () => S.stby.filter(t => !t.cobrado);
 /* Lo que te cuesta de verdad un billete: el billete más el IRPF del pago en especie, que te retienen en la nómina.
    El pago en especie de los vuelos de un mes llega en la nómina que cobras el mes siguiente, con el IRPF que ponga esa nómina (cambia de una a otra).
-   Hasta entonces se calcula con el IRPF de Ajustes, que se pone al día cada vez que confirmas el de una nómina */
+   Hasta entonces se calcula con el IRPF de Ajustes, el que usas para lo que cobras (puede ser más alto que el real, para tener margen) */
 const irpfAjustes = () => Number(S.cfg?.sueldo?.irpf) || 0;
 const vueloStby = t => t.vuelo || t.fecha;
 const ymNominaStby = t => vueloStby(t) ? addMonths(ymOf(vueloStby(t)), 1) : null;
@@ -2882,7 +2883,7 @@ function sheetSueldo(){
     <div class="fld"><span class="lbl">La nómina que cobras a final de mes es para</span><div class="seg" id="suPara"><button type="button" data-v="siguiente">El mes siguiente</button><button type="button" data-v="mismo">Ese mismo mes</button></div><span class="note">Con «El mes siguiente», la nómina que cobras a partir del día 15 cuenta en los números del mes siguiente, que es el que paga. Al anotarla puedes cambiarlo.</span></div>
     ${nomVar ? `<div class="fld"><label for="suAviso">Pregúntame si he cobrado la nómina desde el día</label><div class="amount sm"><input id="suAviso" inputmode="numeric" maxlength="2" placeholder="${diaDef}" value="${su.avisoDia || ''}"><span style="white-space:nowrap">de cada mes</span></div><span class="note">Si lo dejas vacío, te lo pregunto 4 días antes del día en que suele llegar: desde el ${diaDef}, porque suele llegar hacia el ${nomVar.dia}.</span></div>` : ''}
     <p class="note">La nómina se cambia en Movimientos → Fijos. Ahí puedes marcar si cambia cada mes.</p>
-    <div class="fld"><label for="suIrpf">Tu IRPF</label><div class="amount sm"><input id="suIrpf" inputmode="decimal" value="${fmtIn(su.irpf)}"><span>%</span></div><span class="note">Lo que te retienen en la nómina. Se usa para calcular el IRPF de los billetes STBY mientras no llega la nómina que los trae, y se pone al día solo cuando confirmas el IRPF del STBY de una nómina.</span></div>
+    <div class="fld"><label for="suIrpf">Tu IRPF</label><div class="amount sm"><input id="suIrpf" inputmode="decimal" value="${fmtIn(su.irpf)}"><span>%</span></div><span class="note">Se usa para lo que cobras por los billetes STBY con pago en especie, y para lo que te costarán hasta que llegue la nómina que los trae. No cambia al anotar nóminas: el IRPF que pone cada nómina se guarda en sus billetes.</span></div>
     <div class="fld"><label for="suIpc">IPC anual (subida de precios)</label><div class="amount sm"><input id="suIpc" inputmode="decimal" value="${fmtIn(ipcAnual())}"><span>%</span></div><span class="note">Último dato publicado: ${fmtIn(IPC_DEF)} % (${IPC_FUENTE}).</span></div>
     ${actions(true)}</form>`, root => {
     const q = x => root.querySelector(x); setSel(q('#suCta'), c.cuentaPrincipal);
@@ -2998,7 +2999,7 @@ function sheetStby(t){
     <div class="grid2"><div class="fld"><label for="bFecha">Cuándo lo sacaste</label><input type="date" id="bFecha" value="${esc(t?.fecha || hoyISO())}"></div><div class="fld"><label for="bVuelo">Cuándo vuela</label><input type="date" id="bVuelo" value="${esc(t ? vueloStby(t) : hoyISO())}"></div></div>
     <div class="grid2"><div class="fld"><label for="bCoste">Te cuesta</label><div class="amount sm"><input id="bCoste" inputmode="decimal" placeholder="0" value="${t ? fmtIn(t.coste) : ''}"><span>€</span></div></div><div class="fld"><label for="bEsp">Pago en especie</label><div class="amount sm"><input id="bEsp" inputmode="decimal" placeholder="0" value="${t?.especie ? fmtIn(t.especie) : ''}"><span>€</span></div></div></div>
     <div class="calc" id="bCalc" hidden></div>
-    ${edit ? `<div id="bIrpfW" class="form" style="gap:12px"><div class="fld"><label for="bNom">Nómina que trae su pago en especie</label><select id="bNom"></select></div><div class="fld" style="max-width:220px"><label for="bPct">IRPF que pone esa nómina</label><div class="amount sm"><input id="bPct" inputmode="decimal" value="${fmtIn(t.irpfOk ? t.irpf : irpfAjustes())}"><span>%</span></div></div></div>` : ''}
+    ${edit ? `<div id="bIrpfW" class="form" style="gap:12px"><div class="fld"><label for="bNom">Nómina que trae su pago en especie</label><select id="bNom"></select></div><div class="fld" style="max-width:220px"><label for="bPct">IRPF que pone esa nómina</label><div class="amount sm"><input id="bPct" inputmode="decimal" value="${fmtIn(t.irpfOk ? t.irpf : irpfUltNomina())}"><span>%</span></div></div></div>` : ''}
     <div class="fld"><label for="bCobrar">Le cobras</label><div class="amount sm"><input id="bCobrar" inputmode="decimal" placeholder="0" value="${t ? fmtIn(t.cobrar) : ''}"><span>€</span></div></div>
     <p class="note" id="bDif"></p>
 
@@ -3024,7 +3025,7 @@ function sheetStby(t){
       box.hidden = !(e > 0 && c >= 0); if (box.hidden) return;
       const ok = pctValido(p), ret = ok ? r2(e*p/100) : 0, antes = t && S.movs.find(m => m.id === 'stby-i-' + t.id), ahora = nomSel() && ok ? devolverIrpf({...t, especie:e}, p) : 0;
       box.innerHTML = `<dl><div><dt>Billete</dt><dd>${eur(c)}</dd></div><div><dt>IRPF del pago en especie (${eur(e)} × ${ok ? pctTxt(p) : '— %'})</dt><dd>${ok ? eur(ret) : '—'}</dd></div><div class="tot"><dt>Coste total</dt><dd>${ok ? eur(c + ret) : '—'}</dd></div></dl>
-        <p class="note">${nomSel() ? (ok ? `El IRPF que puso la nómina del ${fechaDM(nomSel())}.` : 'Escribe el IRPF que pone la nómina: un número como 18,11.') : `Calculado con el ${pctTxt(p)} de tu última nómina. El pago en especie de los vuelos de ${mesNombre(ymOf(vuelo()))} llega en la nómina que cobras en ${mesNombre(ym)}: entonces pondrás el IRPF que traiga.`}${antes && Math.abs(antes.importe - ahora) >= 0.005 ? (ahora > 0 ? ` Lo que pasaste de la hucha se corrige: de ${eur(antes.importe)} a ${eur(ahora)}.` : ` Los ${eur(antes.importe)} que pasaste de la hucha vuelven a ella.`) : ''}</p>`; };
+        <p class="note">${nomSel() ? (ok ? `El IRPF que puso la nómina del ${fechaDM(nomSel())}.` : 'Escribe el IRPF que pone la nómina: un número como 18,11.') : `Calculado con tu ${pctTxt(p)} de Ajustes. El pago en especie de los vuelos de ${mesNombre(ymOf(vuelo()))} llega en la nómina que cobras en ${mesNombre(ym)}: entonces pondrás el IRPF que traiga.`}${antes && Math.abs(antes.importe - ahora) >= 0.005 ? (ahora > 0 ? ` Lo que pasaste de la hucha se corrige: de ${eur(antes.importe)} a ${eur(ahora)}.` : ` Los ${eur(antes.importe)} que pasaste de la hucha vuelven a ella.`) : ''}</p>`; };
     const dif = () => { const c = total(), v = q('#bCobrar').value.trim() ? parseImporte(q('#bCobrar').value) : NaN, n = q('#bDif'); n.className = 'note';
       if (!q('#bCoste').value.trim() && !q('#bEsp').value.trim() || !(c >= 0) || !(v >= 0)){ n.textContent = ''; return; } const d = r2(v - c);
       n.textContent = Math.abs(d) < .005 ? 'Le cobras lo mismo que te cuesta.' : d > 0 ? `Le cobras ${eur(d)} más de lo que te cuesta.` : `Le cobras ${eur(-d)} menos de lo que te cuesta.`; if (d < 0) n.classList.add('warn'); };
@@ -3035,7 +3036,7 @@ function sheetStby(t){
     const sync = () => { q('#bCobW').hidden = !q('#bCob').checked; opcNom(); calc(); dif(); apartar(); };
     q('#bVuelo').addEventListener('change', sync); q('#bFecha').addEventListener('change', () => { if (!edit && !st.vueloTocado) q('#bVuelo').value = q('#bFecha').value; sync(); });
     q('#bVuelo').addEventListener('input', () => { st.vueloTocado = true; });
-    q('#bNom')?.addEventListener('change', () => { if (q('#bNom').value && !t.irpfOk && q('#bPct')) q('#bPct').value = fmtIn(irpfAjustes()); calc(); dif(); apartar(); });
+    q('#bNom')?.addEventListener('change', () => { if (q('#bNom').value && !t.irpfOk && q('#bPct')) q('#bPct').value = fmtIn(irpfUltNomina()); calc(); dif(); apartar(); });
     q('#bPct')?.addEventListener('input', () => { calc(); dif(); apartar(); });
     q('#apOn')?.addEventListener('change', sync); q('#apImp')?.addEventListener('input', () => { st.apTocado = true; apartar(); });
     q('#bCob').addEventListener('change', sync);
@@ -3060,8 +3061,7 @@ function sheetStby(t){
       const doc = {persona:per, detalle:q('#bDet').value.trim(), fecha, vuelo:q('#bVuelo').value || fecha, coste:r2(coste), especie:r2(especie), irpf: especie > 0 ? r2(llega ? pctEdit() : irpfAjustes()) : 0, irpfOk:!!llega, irpfNomina: llega || null, cobrar:r2(cobrar), pago:'tarjeta', mesNomina:null, cuentaPago:q('#bCta').value,
         cobrado:cob, fechaCobro: cob ? (q('#bCobF').value || hoyISO()) : null, cuentaCobro: cob ? q('#bCobCta').value : null,
         apartar: cob ? !!ap : t?.apartar, hucha: ap && apImp > 0 ? q('#apHuc').value : null, apartado: ap ? r2(apImp) : 0, creado:t?.creado || new Date().toISOString()};
-      const ultNom = nominas[0]?.fecha, alDia = llega && llega === ultNom && Math.abs(doc.irpf - irpfAjustes()) >= 0.005;
-      closeSheet(); guardar(async () => { await store.set('stby', id, doc); await syncStbyMovs(id, doc); if (alDia) await store.setCfg({...S.cfg, sueldo:{...S.cfg.sueldo, irpf:doc.irpf}}); }, edit ? 'Billete guardado' : `Apuntado: ${per}, ${eur(cobrar)}`);
+      closeSheet(); guardar(async () => { await store.set('stby', id, doc); await syncStbyMovs(id, doc); }, edit ? 'Billete guardado' : `Apuntado: ${per}, ${eur(cobrar)}`);
     });
     const del = q('#bDel'); if (del) armar(del, 'Toca otra vez para eliminar', () => { closeSheet(); guardar(async () => { await store.del('stby', t.id); for (const k of ['c', 'p', 'h', 'i']) await store.del('mov', `stby-${k}-${t.id}`); }, 'Billete eliminado'); });
   });
