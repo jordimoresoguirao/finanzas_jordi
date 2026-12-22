@@ -570,6 +570,7 @@ details.editbox>summary{cursor:pointer;font-weight:700;color:var(--accent);margi
 .nudge .muted{color:var(--ink-2)}
 .nudge .btn{justify-self:start}
 .nudge .form select{background-color:var(--surface)}
+.irpfB{display:grid;gap:8px}.irpfB .irpfImp{margin-left:34px;max-width:200px}.irpfB .amount{background:var(--surface)}
 .srow2{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:10px;align-items:center;border-bottom:1px solid var(--line)}
 .srow2:last-child{border-bottom:0}
 .srow2 .mrow{border-bottom:0}
@@ -1564,23 +1565,39 @@ function irpfPendiente(){
 }
 function vStbyIrpf(){
   const {nom, ts} = irpfPendiente(); if (!ts.length) return '';
-  const dest = ctaNombre(S.cfg.cuentaPrincipal), sel = S.irpfSel ||= new Set(), v = r2(ts.filter(t => sel.has(t.id)).reduce((a,t) => a + devolverIrpf(t), 0));
-  return `<section class="card nudge"><div style="display:grid;gap:6px"><h2 class="big">¿Esta nómina trae el IRPF del STBY?</h2><p class="muted">Mira tu nómina del ${fechaDM(nom.fecha)} y marca los billetes cuyo pago en especie venga en ella. Lo que marques lo recuperas de la hucha; los demás siguen pendientes para la próxima.</p></div>
-    <div style="display:grid;gap:10px">${ts.map(t => `<label class="check"><input type="checkbox" data-irpf="${esc(t.id)}" ${sel.has(t.id) ? 'checked' : ''}><span><b>${esc(t.persona)}</b>${t.detalle ? `, ${esc(t.detalle)}` : ''}: especie ${eur(t.especie)} → <b>${eur(devolverIrpf(t))}</b></span></label>`).join('')}</div>
-    <div class="recbtns"><button class="btn primary" data-act="irpf-si" id="irpfGo" ${v > 0 ? '' : 'disabled'}>Pasar ${eur(v)} a ${esc(dest)}</button><button class="btn ghost" data-act="irpf-no">Ninguno esta vez</button></div></section>`;
+  const sel = S.irpfSel ||= new Set(), imp = S.irpfImp ||= {}, x = irpfEstado(ts);
+  return `<section class="card nudge" id="irpfCard"><div style="display:grid;gap:6px"><h2 class="big">¿Esta nómina trae el IRPF del STBY?</h2><p class="muted">Mira tu nómina del ${fechaDM(nom.fecha)} y marca los billetes cuyo pago en especie venga en ella. En cada uno, escribe lo que pasas de la hucha: viene puesto con tu ${fmtIn(irpfAjustes())} %. Los que no marques siguen pendientes para la próxima.</p></div>
+    <div class="form" style="gap:10px">${ts.map(t => `<div class="irpfB"><label class="check"><input type="checkbox" data-irpf="${esc(t.id)}" ${sel.has(t.id) ? 'checked' : ''}><span><b>${esc(t.persona)}</b>${t.detalle ? `, ${esc(t.detalle)}` : ''}: especie ${eur(t.especie)}</span></label>
+      <div class="fld irpfImp" ${sel.has(t.id) ? '' : 'hidden'}><label for="irpfI-${esc(t.id)}">Pasas de ${esc(ctaNombre(t.hucha))}</label><div class="amount xs"><input id="irpfI-${esc(t.id)}" data-irpfimp="${esc(t.id)}" inputmode="decimal" value="${esc(imp[t.id] ?? fmtIn(devolverIrpf(t)))}"><span>€</span></div></div></div>`).join('')}</div>
+    <p class="note warn" id="irpfErr" ${x.mal ? '' : 'hidden'}>Revisa los importes: tienen que ser números.</p>
+    <div class="recbtns"><button class="btn primary" data-act="irpf-si" id="irpfGo" ${x.listo ? '' : 'disabled'}>${esc(x.boton)}</button><button class="btn ghost" data-act="irpf-no">Ninguno esta vez</button></div></section>`;
+}
+const irpfAjustes = () => Number(S.cfg?.sueldo?.irpf) || 0;
+/* Lo que pasas de la hucha por cada billete marcado: lo que escribas o, si no lo tocas, lo de tu IRPF de Ajustes */
+const irpfImporte = t => { const v = S.irpfImp?.[t.id]; return v == null ? devolverIrpf(t) : (String(v).trim() ? parseImporte(v) : 0); };
+function irpfEstado(ts){
+  const mar = ts.filter(t => S.irpfSel?.has(t.id)), vs = mar.map(irpfImporte), mal = vs.some(v => !(v >= 0)), v = mal ? 0 : r2(vs.reduce((a, b) => a + b, 0));
+  return {mal, listo: mar.length > 0 && !mal, boton: v > 0 ? `Pasar ${eur(v)} a ${ctaNombre(S.cfg.cuentaPrincipal)}` : 'Hecho', v};
+}
+function pintaIrpf(){
+  const {ts} = irpfPendiente(), b = $('#irpfGo'); if (!b) return;
+  for (const t of ts){ const f = $(`[data-irpfimp="${CSS.escape(t.id)}"]`)?.closest('.irpfImp'); if (f) f.hidden = !S.irpfSel?.has(t.id); }
+  const x = irpfEstado(ts); b.disabled = !x.listo; b.textContent = x.boton; $('#irpfErr').hidden = !x.mal;
 }
 /* Marca los billetes elegidos como recuperados (traspaso de la hucha a la cuenta de la nómina, en el mes de esa nómina) y da la nómina por revisada */
 async function cerrarIrpf(mover){
   const {nom, ts} = irpfPendiente(); if (!nom) return;
-  const sel = mover ? ts.filter(t => S.irpfSel?.has(t.id)) : [], dest = S.cfg.cuentaPrincipal, now = new Date().toISOString(), v = r2(sel.reduce((a,t) => a + devolverIrpf(t), 0));
-  await guardar(async () => {
+  const sel = mover ? ts.filter(t => S.irpfSel?.has(t.id)) : [], dest = S.cfg.cuentaPrincipal, now = new Date().toISOString();
+  if (mover && irpfEstado(ts).mal){ pintaIrpf(); return; }
+  const imps = Object.fromEntries(sel.map(t => [t.id, r2(irpfImporte(t))])), v = r2(Object.values(imps).reduce((a, b) => a + b, 0));
+  const ok = await guardar(async () => {
     for (const t of sel){
-      await store.set('mov', 'stby-i-' + t.id, {fecha:hoyISO(), tipo:'traspaso', importe:devolverIrpf(t), cat:null, cuenta:null, desde:t.hucha, hacia:dest, rec:null, mes:mesDe(nom), stby:t.id, detalle:`STBY · IRPF · ${t.persona}`, creado:now});
+      if (imps[t.id] > 0) await store.set('mov', 'stby-i-' + t.id, {fecha:hoyISO(), tipo:'traspaso', importe:imps[t.id], cat:null, cuenta:null, desde:t.hucha, hacia:dest, rec:null, mes:mesDe(nom), stby:t.id, detalle:`STBY · IRPF · ${t.persona}`, creado:now});
       await store.set('stby', t.id, {...strip(t), irpfOk:true, irpfNomina:nom.fecha});
     }
     await store.setCfg({...S.cfg, stbyRevisado:nom.fecha});
-  }, mover ? `Pasados ${eur(v)} a ${ctaNombre(dest)}` : 'Hecho. Te volveré a preguntar en la próxima nómina');
-  S.irpfSel = new Set();
+  }, !mover ? 'Hecho. Te volveré a preguntar en la próxima nómina' : v > 0 ? `Pasados ${eur(v)} a ${ctaNombre(dest)}` : 'Hecho');
+  if (ok){ S.irpfSel = new Set(); S.irpfImp = {}; }
 }
 
 /* ----- Movimientos ----- */
@@ -2259,7 +2276,7 @@ function vStby(){
   const debe = r2(pend.reduce((a,t) => a + t.cobrar, 0)), margen = r2(S.stby.reduce((a,t) => a + t.cobrar - costeStby(t), 0));
   const cobMes = r2(cob.reduce((a,t) => a + (ymOf(t.fechaCobro || '0000-00') === cur ? t.cobrar : 0), 0));
   /* IRPF recuperado de la hucha, por la nómina en la que te lo quitaron */
-  const nom = {}; for (const m of S.movs){ if (!String(m.id).startsWith('stby-i-')) continue; const ym = mesDe(m); (nom[ym] ||= {v:0, n:0}); nom[ym].v += m.importe; nom[ym].n++; }
+  const nom = {}; for (const m of S.movs){ if (!String(m.id).startsWith('stby-i-')) continue; const f = S.stby.find(t => t.id === m.stby)?.irpfNomina || m.fecha; (nom[f] ||= {v:0, n:0}); nom[f].v += m.importe; nom[f].n++; }
   const irpfP = S.stby.filter(irpfDeBillete), irpfV = r2(irpfP.reduce((a,t) => a + retStby(t), 0));
   const per = {}; for (const t of pend){ const k = t.persona.trim().toLowerCase(); (per[k] ||= {n:t.persona.trim() || 'Sin nombre', v:0, ids:[]}); per[k].v += t.cobrar; per[k].ids.push(t.id); }
   const nb = n => `${n} ${n === 1 ? 'billete' : 'billetes'}`;
@@ -2276,7 +2293,7 @@ function vStby(){
    <button class="btn primary wide" data-act="new-stby">+ Apuntar un billete</button>
    ${quien.length ? `<section class="card"><h2>Quién te debe</h2><div>${quien.map(x => `<div class="srow2"><span class="lrow-main" style="padding:12px 0"><span class="lrow-t">${esc(x.n)}</span><span class="lrow-s">${nb(x.ids.length)}: ${eur(x.v)}</span></span><button class="btn small ${x.ids.length > 1 ? 'primary' : 'ghost'}" data-act="cobrar-stby" data-ids="${x.ids.map(esc).join(',')}">${x.ids.length > 1 ? 'Cobrar todo' : 'Cobrado'}</button></div>`).join('')}</div></section>` : ''}
    <section class="card"><h2>Sin cobrar</h2>${pend.length ? `<div class="mlist">${pend.map(row).join('')}</div>` : `<p class="muted">${S.stby.length ? 'Todo cobrado.' : 'Cuando saques un billete para alguien, apúntalo aquí con lo que te cuesta y lo que le cobras. Cuando te pague, toca «Cobrado».'}</p>`}</section>
-   ${meses.length ? `<section class="card"><div style="display:grid;gap:4px"><h2>IRPF que te han quitado</h2><p class="muted">Por la nómina en la que venía, según lo que marcaste al cobrarla.</p></div><div>${meses.map(ym => `<div class="lrow"><span class="lrow-main"><span class="lrow-t">Nómina de ${mesNombre(ym)}</span><span class="lrow-s">${nb(nom[ym].n)}</span></span><span class="lrow-v neg">${eur(-nom[ym].v)}</span></div>`).join('')}</div></section>` : ''}
+   ${meses.length ? `<section class="card"><div style="display:grid;gap:4px"><h2>IRPF que te han quitado</h2><p class="muted">Lo que pasaste de la hucha, por la nómina en la que venía. Si marcaste uno que no tocaba, ábrelo y toca «No venía en esa nómina».</p></div><div>${meses.map(ym => `<div class="lrow"><span class="lrow-main"><span class="lrow-t">Nómina del ${fechaDM(ym)}</span><span class="lrow-s">${nb(nom[ym].n)}</span></span><span class="lrow-v neg">${eur(-nom[ym].v)}</span></div>`).join('')}</div></section>` : ''}
    ${cob.length ? `<details class="card"><summary><span class="sumt"><b>Cobrados</b><small>${nb(cob.length)}</small></span><span class="chev" aria-hidden="true">›</span></summary><div class="mlist">${cob.slice(0, 40).map(row).join('')}</div></details>` : ''}`;
 }
 const VIEWS = {inicio:vInicio, resumen:vInicio, movimientos:vMovimientos, patrimonio:vPatrimonio, analisis:vAnalisis, proyeccion:vAnalisis, ajustes:vAjustes, mas:vAjustes, stby:vStby, ...Object.fromEntries(Object.keys(AJ).map(k => [k, () => vAj(k)]))};
@@ -2967,6 +2984,7 @@ function sheetStby(t){
     <div id="bCobW" class="form" style="gap:12px"><div class="fld"><label for="bCobCta">Dónde lo has recibido</label><select id="bCobCta">${optsCuentas()}</select></div><div class="fld"><label for="bCobF">Cuándo</label><input type="date" id="bCobF" value="${esc(t?.fechaCobro || hoyISO())}"></div>
       ${apartarHTML(t?.apartar !== false, t?.cobrado && t.apartar !== undefined ? t.apartado : 0, false)}
       <p class="note" id="apNota"></p><p class="note">Se anota solo en esas cuentas. No cuenta en el sobre.</p></div>
+    ${edit && t.irpfOk ? `<div class="calc" id="bIrpfOk">${irpfHechoHTML(t)}</div>` : ''}
     ${actions(edit)}${edit ? '<button type="button" class="btn danger" id="bDel">Eliminar billete</button>' : ''}</form>`, root => {
     const q = x => root.querySelector(x);
     setSel(q('#bCta'), t?.cuentaPago || ultimaCuentaPago()); setSel(q('#bCobCta'), cuentaCobroStby(t)); if (q('#apHuc')) setSel(q('#apHuc'), huchaStby(t));
@@ -3006,6 +3024,12 @@ function sheetStby(t){
         apartar: cob ? !!ap : t?.apartar, hucha: ap && apImp > 0 ? q('#apHuc').value : null, apartado: ap ? r2(apImp) : 0, irpfOk: !!t?.irpfOk, creado:t?.creado || new Date().toISOString()};
       closeSheet(); guardar(async () => { await store.set('stby', id, doc); await syncStbyMovs(id, doc); }, edit ? 'Billete guardado' : `Apuntado: ${per}, ${eur(cobrar)}`);
     });
+    root.addEventListener('click', e => { const b = e.target.closest('[data-nonom]'); if (!b) return; e.preventDefault();
+      const m = S.movs.find(x => x.id === 'stby-i-' + t.id), w = q('#bIrpfOk');
+      if (b.dataset.nonom === 'pregunta' && m){ w.innerHTML = `<p><b>¿Qué hago con los ${eur(m.importe)} que pasaste el ${fechaDM(m.fecha)}?</b></p><p class="note">Si lo hiciste en el banco, se queda apuntado como un traspaso normal y la hucha sigue cuadrando con el banco.</p>
+        <div class="recbtns"><button type="button" class="btn primary" data-nonom="deja">Lo hice en el banco, déjalo</button><button type="button" class="btn ghost" data-nonom="quita">No lo hice, quítalo</button></div><button type="button" class="btn ghost" data-nonom="vuelve">Cancelar</button>`; return; }
+      if (b.dataset.nonom === 'vuelve'){ w.innerHTML = irpfHechoHTML(t); return; }
+      closeSheet(); deshacerIrpf(t, b.dataset.nonom === 'deja'); });
     const del = q('#bDel'); if (del) armar(del, 'Toca otra vez para eliminar', () => { closeSheet(); guardar(async () => { await store.del('stby', t.id); for (const k of ['c', 'p', 'h', 'i']) await store.del('mov', `stby-${k}-${t.id}`); }, 'Billete eliminado'); });
   });
 }
@@ -3028,6 +3052,24 @@ function sheetCobro(ids){
       closeSheet();
       guardar(async () => { for (const t of ts){ const ap = on ? (uno ? r2(v) : sobraStby(t)) : 0; const d = {...strip(t), cobrado:true, fechaCobro:f, cuentaCobro:cta, apartar:on, hucha: ap > 0 ? h : null, apartado:ap}; await store.set('stby', t.id, d); await syncStbyMovs(t.id, d); } }, `Cobrado: ${eur(tot)}`); });
   });
+}
+
+/* El IRPF de un billete ya marcado en una nómina, y el botón para deshacerlo si no venía en ella */
+function irpfHechoHTML(t){
+  const m = S.movs.find(x => x.id === 'stby-i-' + t.id), nom = t.irpfNomina ? `la nómina del ${fechaDM(t.irpfNomina)}` : 'una nómina';
+  return `<p><b>IRPF hecho</b> en ${nom}${m ? `: pasaste ${eur(m.importe)} de ${esc(ctaNombre(m.desde))} a ${esc(ctaNombre(m.hacia))}` : ''}.</p><button type="button" class="btn ghost" data-nonom="${m ? 'pregunta' : 'quita'}">No venía en esa nómina</button>`;
+}
+/* Vuelve a pendiente: te lo preguntará en la próxima nómina, o en la última que anotaste si es posterior a aquella en la que lo marcaste.
+   El traspaso de la hucha se queda como uno normal (si lo hiciste en el banco) o se quita */
+async function deshacerIrpf(t, dejar){
+  const m = S.movs.find(x => x.id === 'stby-i-' + t.id), c = {...S.cfg}, ult = S.movs.filter(x => x.tipo === 'ingreso' && x.cat === 'nomina').map(x => x.fecha).sort().pop();
+  if (t.irpfNomina && (!ult || t.irpfNomina >= ult)) c.stbyRevisado = [c.stbyRevisado, t.irpfNomina].filter(Boolean).sort().pop(); else delete c.stbyRevisado;
+  await guardar(async () => {
+    if (m && dejar) await store.set('mov', uid('m'), {...strip(m), stby:null});
+    if (m) await store.del('mov', m.id);
+    await store.set('stby', t.id, {...strip(t), irpfOk:false, irpfNomina:null});
+    await store.setCfg(c);
+  }, `${t.persona} vuelve a pendiente: te lo preguntaré en la nómina`);
 }
 
 /* Reiniciar configuración */
@@ -3628,16 +3670,14 @@ const ACT = {
   undo: () => { const u = toastUndo; toastUndo = null; $('#toast').hidden = true; if (u) u(); },
 };
 document.addEventListener('click', e => { const b = e.target.closest('[data-act]'); if (!b || b.disabled) return; const f = ACT[b.dataset.act]; if (f){ e.preventDefault(); f(b, e); } });
-document.addEventListener('input', e => { if (e.target.id === 'qIn') S.quick = e.target.value; else if (e.target.id === 'mSearch'){ S.q = e.target.value; schedule(); } else if (e.target.id === 'cSearch'){ S.cq = e.target.value; schedule(); } });
+document.addEventListener('input', e => { const ii = e.target.dataset?.irpfimp; if (ii){ (S.irpfImp ||= {})[ii] = e.target.value; pintaIrpf(); return; } if (e.target.id === 'qIn') S.quick = e.target.value; else if (e.target.id === 'mSearch'){ S.q = e.target.value; schedule(); } else if (e.target.id === 'cSearch'){ S.cq = e.target.value; schedule(); } });
 /* Si llegan lecturas nuevas mientras miras Compras, se ve al momento */
 document.addEventListener('tickets', () => { if (S.tab === 'aj-compras') schedule(); });
 document.addEventListener('change', e => {
   /* Fin de mes: al marcar o desmarcar «ya me han llegado», el importe propuesto suma o resta el traspaso (si no lo has cambiado tú) */
   const lm = e.target.dataset?.lmchk; if (lm){ const inp = $(`[data-lm="${CSS.escape(lm)}"]`), pend = Number(e.target.dataset.pend) || 0, c = S.cuentas.find(x => x.id === lm);
     if (inp && c){ const antes = r2(saldo(c) - (e.target.checked ? pend : 0)), ahora = r2(saldo(c) - (e.target.checked ? 0 : pend)); if (Math.abs(parseImporte(inp.value) - antes) < 0.005) inp.value = fmtIn(ahora); } return; }
-  const ir = e.target.dataset?.irpf; if (ir){ const sel = S.irpfSel ||= new Set(); e.target.checked ? sel.add(ir) : sel.delete(ir);
-    const {ts} = irpfPendiente(), v = r2(ts.filter(t => sel.has(t.id)).reduce((a,t) => a + devolverIrpf(t), 0)), b = $('#irpfGo');
-    if (b){ b.disabled = !(v > 0); b.textContent = `Pasar ${eur(v)} a ${ctaNombre(S.cfg.cuentaPrincipal)}`; } return; }
+  const ir = e.target.dataset?.irpf; if (ir){ const sel = S.irpfSel ||= new Set(); e.target.checked ? sel.add(ir) : sel.delete(ir); pintaIrpf(); return; }
   const id = e.target.id; if (id === 'fTipo'){ S.ftipo = e.target.value; render(); } else if (id === 'fCta'){ S.fcta = e.target.value; render(); } else if (id === 'fCat'){ S.fcat = e.target.value; render(); } else if (id === 'fileCopia') leerCopia(e.target); });
 let storageT = 0;
 window.addEventListener('storage', e => { if (S.mode !== 'local' || (e.key && !e.key.startsWith(LS))) return; clearTimeout(storageT); storageT = setTimeout(() => { cargarLocal(); after(); }, 150); });
