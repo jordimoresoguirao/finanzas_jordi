@@ -570,6 +570,10 @@ details.editbox>summary{cursor:pointer;font-weight:700;color:var(--accent);margi
 .nudge .muted{color:var(--ink-2)}
 .nudge .btn{justify-self:start}
 .nudge .form select{background-color:var(--surface)}
+.wlist{display:grid}.wlist .row{background:transparent}.wlist .r-s{white-space:normal;overflow:visible}.wpaso .recbtns{flex-wrap:wrap}.wpaso .btn{white-space:normal}.warn-t{color:var(--warn)}
+.wpasos{list-style:none;margin:0;padding:0;display:grid;gap:14px}.wpaso{display:grid;grid-template-columns:28px 1fr;gap:10px;align-items:start}.wpaso p{margin:0 0 8px}.wpaso>div{min-width:0;overflow-wrap:anywhere}
+.wnum{width:28px;height:28px;border-radius:50%;background:var(--accent-soft);color:var(--accent);display:grid;place-items:center;font-weight:700;font-size:14px}
+.wcode{font-family:ui-monospace,Menlo,monospace;font-size:12px;background:var(--surface-2);border-radius:10px;padding:8px 10px;overflow-wrap:anywhere}
 .irpfB{display:grid;gap:8px}.irpfB .irpfImp{margin-left:34px;max-width:200px}.irpfB .amount{background:var(--surface)}
 .srow2{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:10px;align-items:center;border-bottom:1px solid var(--line)}
 .srow2:last-child{border-bottom:0}
@@ -1375,7 +1379,7 @@ function proximos(hoy, dias = 35){
 function vInicio(){
   if (!S.cfg) return (S.def.cfg || S.mode !== 'db') ? (S.mode === 'cargando' ? vCargando() : vBienvenida()) : vCargando();
   const hoy = hoyISO();
-  return vHdrInicio(hoy) + banner() + vPeriodo(hoy) + vLecturaMes(hoy) + vSobrante(hoy) + vNomina(hoy) + vStbyIrpf() + (stbyPend().length ? vStbyMini() : '') + vAvisos(hoy) + vUltimos() + vProximos(hoy);
+  return vHdrInicio(hoy) + banner() + vPeriodo(hoy) + vWallet() + vLecturaMes(hoy) + vSobrante(hoy) + vNomina(hoy) + vStbyIrpf() + (stbyPend().length ? vStbyMini() : '') + vAvisos(hoy) + vUltimos() + vProximos(hoy);
 }
 /* Inicio: lo que te queda (semana o mes) en la cabecera verde, con los atajos debajo */
 function vHdrInicio(hoy){
@@ -2223,6 +2227,7 @@ const AJ = {
     resumen:() => S.mode === 'local' && S.sync?.token ? syncResumen() : 'Copias de seguridad',
     html:() => `<section class="card"><div>
      ${S.mode === 'local' ? ajRow('github', 'Guardar en GitHub', syncResumen()) : ''}
+     ${conSync() ? ajRow('wallet-guia', 'Pagos del Wallet', esc(walletResumen())) : ''}
      ${ajRow('export-csv', 'Exportar movimientos', 'CSV para abrir en Excel')}
      ${ajRow('export-json', 'Copia de seguridad completa', S.mode === 'db' ? 'Archivo JSON con todo' : `Archivo JSON con todo. ${S.copia ? `La última, el ${fechaDM(S.copia)}` : 'Aún no has hecho ninguna'}`)}
      ${S.mode === 'db' ? '' : '<label class="prow" for="fileCopia"><span class="lrow-main"><span class="lrow-t">Importar una copia</span><span class="lrow-s">Trae tus datos de la versión de claude.ai o de otra copia</span></span><span class="lrow-v"><span class="chev">›</span></span></label>'}
@@ -2366,6 +2371,7 @@ function sheetMov(m, pre = {}){
     <div class="fld" id="mMesW"><span class="lbl">Cuenta en el mes de</span><div class="seg" id="mMes" role="group" aria-label="Mes en que cuenta"><button type="button" data-o="-1"></button><button type="button" data-o="0"></button><button type="button" data-o="1"></button></div><span class="note">Si es la nómina del mes siguiente, o la del anterior, elige ese mes: contará en sus números.</span></div>
     <p class="note" id="mBaseNote" hidden></p>
     ${!edit ? '<label class="check"><input type="checkbox" id="mRepite"><span>Se repite todos los meses este mismo día</span></label>' : m.rec ? '<p class="note">Viene de un fijo mensual. Si lo cambias, solo cambia el de este mes.</p>' : ''}
+    ${m?.revisar && m?.wallet ? `<p class="note wnota">Apuntado solo desde el Wallet${m.wallet.tarjeta ? ` (${esc(m.wallet.tarjeta)})` : ''}${m.wallet.hora ? `, a las ${m.wallet.hora}` : ''}. Al guardar queda revisado.</p>` : ''}
     ${actions(edit)}${edit ? '<button type="button" class="btn danger" id="mDel">Eliminar movimiento</button>' : `<button type="button" class="btn danger" data-act="new-stby" style="color:var(--accent)">${ic('ticket', 18)} ¿Es un billete STBY? Apúntalo aquí</button>`}</form>`, root => {
     const q = s => root.querySelector(s), selC = q('#mCuenta'), selD = q('#mDesde'), selH = q('#mHacia'), cfg = S.cfg;
     setSel(selC, v('cuenta') || cfg.cuentaPrincipal); setSel(selD, v('desde') || cfg.cuentaPrincipal);
@@ -3424,6 +3430,101 @@ function cargarCompras(forzar = false){
     document.dispatchEvent(new Event('tickets'));
   })().catch(e => console.warn(e)).finally(() => { comprasProm = null; });
 }
+/* Pagos con el Wallet del iPhone. Un atajo (Atajos → Automatización → Transacción) deja cada pago en wallet/AAAAMMDD-HHMMSS
+   de tu repositorio privado, con tres líneas: importe, comercio y tarjeta. Al sincronizar, la app lo apunta como gasto
+   para que lo revises en Inicio y borra el archivo. Los ya apuntados se recuerdan aquí, por si el archivo no se pudo borrar */
+let walletProm = null, walletHora = 0;
+const walletUrl = () => `${GH_API}/repos/${S.sync?.repo}/contents/wallet/`;
+const normTxt = s => String(s || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z0-9ñ]+/g, ' ').trim();
+function leerPagoWallet(txt, nombre){
+  let d = null; const t = String(txt || '').replace(/\r/g, '').trim();
+  if (t.startsWith('{')) try { const j = JSON.parse(t); d = {importe:j.importe ?? j.amount, comercio:j.comercio ?? j.merchant, tarjeta:j.tarjeta ?? j.card}; } catch {}
+  if (!d){ const l = t.split('\n').map(x => x.trim()); d = {importe:l[0], comercio:l[1], tarjeta:l.slice(2).join(' ')}; }
+  const v = Math.abs(parseImporte(String(d.importe ?? '').replace(/[^\d,.\-]/g, ''))), f = String(nombre).match(/(\d{4})(\d{2})(\d{2})(?:\D?(\d{2})(\d{2}))?/);
+  return {importe: v > 0 ? r2(v) : 0, comercio:String(d.comercio ?? '').trim(), tarjeta:String(d.tarjeta ?? '').trim(),
+    fecha: f && f[2] >= '01' && f[2] <= '12' ? `${f[1]}-${f[2]}-${f[3]}` : hoyISO(), hora: f && f[4] ? `${f[4]}:${f[5]}` : null};
+}
+/* La cuenta de esa tarjeta: la que tenga su nombre (Revolut, BBVA…). Si no la reconoce, la tarjeta del sobre */
+function cuentaWallet(tarjeta){
+  const t = normTxt(tarjeta), cs = S.cuentas.filter(c => c.tipo === 'banco' || c.tipo === 'sobre');
+  const c = cs.find(c => normTxt(c.nombre).split(' ').some(w => w.length >= 3 && w !== 'tarjeta' && t.split(' ').includes(w)));
+  return c?.id || S.cfg.sobre?.cuenta || S.cfg.cuentaPrincipal || cs[0]?.id || null;
+}
+/* La categoría: la que más has usado en ese comercio; si no, la de sus palabras; si no, «Otros» */
+function catWallet(comercio){
+  const cats = S.cfg.categorias.filter(c => c.tipo === 'gasto' && !c.oculta), ids = new Set(cats.map(c => c.id)), n = normTxt(comercio);
+  const ws = n.split(' ').filter(w => w.length >= 4 && !/^\d+$/.test(w));
+  if (ws.length){ const cnt = {};
+    for (const m of S.movs) if (m.tipo === 'gasto' && !m.revisar && ids.has(m.cat) && m.detalle){ const d = normTxt(m.detalle).split(' '); if (ws.some(w => d.includes(w))) cnt[m.cat] = (cnt[m.cat] || 0) + 1; }
+    const best = Object.entries(cnt).sort((a, b) => b[1] - a[1])[0]; if (best) return best[0]; }
+  for (const c of cats) if (c.palabras.some(p => { const q = normTxt(p); return q.length >= 3 && (' ' + n + ' ').includes(' ' + q); })) return c.id;
+  return ids.has('otros') ? 'otros' : cats[0]?.id || null;
+}
+function recogerWallet(){
+  if (!conSync() || !S.cfg) return Promise.resolve();
+  if (walletProm) return walletProm;
+  if (Date.now() - walletHora < 20e3) return Promise.resolve();
+  walletHora = Date.now(); const repo = S.sync.repo, url = r => `/repos/${repo}/contents/${r}`;
+  return walletProm = (async () => {
+    let fs; try { fs = await gh(url('wallet')); } catch(e){ if (e.code === 'no-existe') return; throw e; }
+    fs = (Array.isArray(fs) ? fs : []).filter(f => f.type === 'file' && !f.name.startsWith('.'));
+    if (!fs.length) return;
+    const vistos = local.leer('wallet-vistos') || [], nuevos = [], borrar = [];
+    for (const f of fs){
+      const id = 'w-' + f.name.replace(/\.[a-z]+$/i, '').replace(/[^\w-]/g, '').slice(0, 60);
+      if (S.movs.some(m => m.id === id) || vistos.includes(id)){ borrar.push(f); continue; }
+      let r; try { r = await gh(url(`wallet/${encodeURIComponent(f.name)}`)); } catch(e){ if (e.code === 'no-existe') continue; throw e; }
+      const p = leerPagoWallet(b64.de(r.content || ''), f.name);
+      nuevos.push({id, doc:{fecha:p.fecha, tipo:'gasto', importe:p.importe, detalle:p.comercio || 'Pago con el Wallet', cat:catWallet(p.comercio), cuenta:cuentaWallet(p.tarjeta), desde:null, hacia:null, rec:null, mes:null,
+        revisar:true, wallet:{tarjeta:p.tarjeta, hora:p.hora}, creado:new Date().toISOString()}}); borrar.push(f);
+    }
+    if (nuevos.length){
+      const ok = await guardar(async () => { for (const n of nuevos) await store.set('mov', n.id, n.doc); },
+        nuevos.length === 1 ? `Apuntado desde el Wallet: ${nuevos[0].doc.importe ? eur(nuevos[0].doc.importe) + ' en ' : ''}${nuevos[0].doc.detalle}` : `Apuntados ${nuevos.length} pagos del Wallet`);
+      if (!ok) return;
+      local.escribir('wallet-vistos', [...vistos, ...nuevos.map(n => n.id)].slice(-300));
+    }
+    for (const f of borrar) try { await gh(url(`wallet/${encodeURIComponent(f.name)}`), {method:'DELETE', body:{message:`Pago del Wallet apuntado ${f.name}`, sha:f.sha}}); } catch(e){ if (e.code !== 'no-existe') console.warn(e); }
+  })().catch(e => console.warn(e)).finally(() => { walletProm = null; });
+}
+/* En Inicio: los pagos que ha apuntado el Wallet, para revisar la categoría */
+const walletRev = () => S.movs.filter(m => m.revisar && String(m.id).startsWith('w-')).sort((a, b) => (a.fecha + a.id) < (b.fecha + b.id) ? 1 : -1);
+const dupWallet = m => m.importe > 0 && S.movs.find(x => x.id !== m.id && x.tipo === 'gasto' && !String(x.id).startsWith('w-') && x.fecha === m.fecha && Math.abs(x.importe - m.importe) < .005);
+function vWallet(){
+  const ms = walletRev(); if (!ms.length) return '';
+  const fila = m => { const d = dupWallet(m), hora = m.wallet?.hora ? ` a las ${m.wallet.hora}` : '';
+    return `<button class="row" data-act="edit-mov" data-id="${esc(m.id)}">${icoCat(m.cat)}<span class="r-main"><span class="r-t">${esc(m.detalle)}</span><span class="r-s">${esc(catNombre(m.cat))}, ${esc(ctaNombre(m.cuenta))}, ${m.fecha === hoyISO() ? 'hoy' : fechaDM(m.fecha)}${hora}</span>
+      ${!m.importe ? '<span class="r-s warn-t">El iPhone no ha pasado el importe: toca para ponerlo</span>' : d ? `<span class="r-s warn-t">¿Repetido? Ya tienes «${esc(d.detalle || catNombre(d.cat))}» de ${eur(d.importe)} ese día</span>` : ''}</span>
+      <span class="r-v">${m.importe ? eur(-m.importe) : '<span class="warn-t">Sin importe</span>'}</span></button>`; };
+  const okN = ms.filter(m => m.importe > 0).length;
+  return `<section class="card nudge" id="walletCard"><div style="display:grid;gap:6px"><h2 class="big">${ms.length === 1 ? 'Apuntado desde el Wallet' : `${ms.length} pagos del Wallet`}</h2><p class="muted">Mira que la categoría y la cuenta estén bien. Toca uno para cambiarlo o borrarlo.</p></div>
+    <div class="wlist">${ms.map(fila).join('')}</div>
+    ${okN ? `<div class="recbtns"><button class="btn primary" data-act="wallet-ok">${okN === 1 ? 'Está bien' : 'Están bien'}</button></div>` : ''}</section>`;
+}
+async function walletOk(){
+  const ms = walletRev().filter(m => m.importe > 0); if (!ms.length) return;
+  await guardar(async () => { for (const m of ms){ const o = strip(m); delete o.revisar; await store.set('mov', m.id, o); } }, ms.length === 1 ? 'Revisado' : `${ms.length} pagos revisados`);
+}
+/* Ajustes: cómo hacer el atajo, con lo que hay que copiar ya puesto */
+async function copiarTxt(t){ try { await navigator.clipboard.writeText(t); toast('Copiado'); } catch { window.prompt('Cópialo de aquí:', t); } }
+function walletResumen(){ const u = S.movs.filter(m => String(m.id).startsWith('w-')).sort((a, b) => a.id < b.id ? 1 : -1)[0], h = u && String(u.id).match(/^w-\d{8}\D?(\d{2})(\d{2})/);
+  return u ? `El último llegó el ${fechaDM(u.fecha)}${h ? ` a las ${h[1]}:${h[2]}` : ''}` : 'Que se apunten solos al pagar con el iPhone'; }
+function sheetWallet(){
+  const cp = (t, l = 'Copiar') => `<button type="button" class="btn ghost sm" data-act="wallet-copia" data-txt="${esc(t)}">${l}</button>`;
+  const paso = (n, t, x = '') => `<li class="wpaso"><span class="wnum">${n}</span><div><p>${t}</p>${x}</div></li>`;
+  openSheet('Pagos del Wallet', `<div class="form"><p class="lead">Cada vez que pagues con el iPhone o el reloj, un atajo deja el pago en tu GitHub. La próxima vez que abras la app, lo apunta como gasto y te lo enseña en Inicio para que lo revises.</p>
+    <ol class="wpasos">
+      ${paso(1, '<b>Crea un token para el atajo</b> en GitHub: Fine-grained token, solo para el repositorio <b>' + esc(S.sync.repo) + '</b>, con el permiso <b>Contents: Read and write</b>. Copia el token: lo pegarás en el paso 5.', '<a class="btn ghost sm" href="https://github.com/settings/personal-access-tokens/new" target="_blank" rel="noopener">Abrir GitHub</a>')}
+      ${paso(2, 'En la app <b>Atajos</b>: pestaña <b>Automatización</b> → <b>+</b> → <b>Transacción</b>. Elige tus tarjetas, marca <b>Ejecutar inmediatamente</b> y toca <b>Siguiente</b> → <b>Nuevo atajo en blanco</b>.')}
+      ${paso(3, 'Añade la acción <b>Texto</b> y escribe tres líneas, cada una con una variable de <b>Entrada del atajo</b>: <b>Importe</b>, <b>Comercio</b> y <b>Tarjeta</b>.')}
+      ${paso(4, 'Añade <b>Codificar en Base64</b>. En sus opciones, <b>Saltos de línea: Ninguno</b>.')}
+      ${paso(5, 'Añade <b>Obtener contenido de URL</b>. En la URL, pega esta dirección y, justo al final, añade la variable <b>Fecha actual</b> con formato personalizado <b>yyyyMMdd-HHmmss</b>.', `<p class="wcode">${esc(walletUrl())}</p><div class="recbtns">${cp(walletUrl(), 'Copiar la dirección')}${cp('yyyyMMdd-HHmmss', 'Copiar el formato')}</div>`)}
+      ${paso(6, 'En esa misma acción toca <b>Mostrar más</b>: <b>Método: PUT</b>. En <b>Cabeceras</b>, añade <b>Authorization</b> con el valor <b>Bearer</b>, un espacio y tu token. En <b>Cuerpo de la solicitud: JSON</b>, añade dos campos de texto: <b>message</b> con «Pago del Wallet» y <b>content</b> con la variable <b>Texto codificado</b>.')}
+      ${paso(7, '<b>Pruébalo:</b> paga algo con el iPhone y abre esta app. Te saldrá en Inicio.')}
+    </ol>
+    <p class="note">El token lo pegas tú en el atajo, en el iPhone. Solo sirve para tu repositorio privado. Los nombres de los botones de Atajos pueden cambiar un poco según la versión de iOS.</p>
+    <p class="muted">${esc(walletResumen())}.</p></div>`);
+}
 /* Ver el ticket en grande, por encima del formulario; tocar la foto la amplía */
 function verTicket(src){
   const v = $('#visor'); v.innerHTML = `<button type="button" class="visor-x" aria-label="Cerrar">${ic('cerrar', 22, 2.2)}</button><img src="${src}" alt="Foto del ticket">`; v.hidden = false; v.classList.remove('zoom'); v.scrollTop = 0;
@@ -3481,7 +3582,7 @@ async function sincronizarYa(){
       if (estable(M) !== estable(R) && !(vacia(M) && !rem.sha)){ estadoSync({estado:'subiendo'}); const w = await ghEscribir(aCopia(M), rem.sha); if (w.conflicto) continue; sha = w.sha; }
       local.escribir('sync-base', aCopia(M));
       estadoSync({estado:'ok', sha, ultima:new Date().toISOString(), error:null});
-      subirTickets().then(limpiarHuerfanos).then(() => cargarCompras());
+      subirTickets().then(limpiarHuerfanos).then(() => cargarCompras()); recogerWallet();
       return;
     }
     throw ghError('conflicto');
@@ -3646,6 +3747,7 @@ const ACT = {
   'edit-stby': b => { const t = S.stby.find(x => x.id === b.dataset.id); if (t) sheetStby(t); },
   'inicio-app': () => sheetInicio(),
   'cobrar-stby': b => sheetCobro(String(b.dataset.ids || '').split(',')),
+  'wallet-ok': () => walletOk(), 'wallet-guia': () => sheetWallet(), 'wallet-copia': b => copiarTxt(b.dataset.txt || ''),
   'irpf-si': () => cerrarIrpf(true), 'irpf-no': () => cerrarIrpf(false), 'sobra-si': () => cerrarSobrante(true), 'sobra-no': () => cerrarSobrante(false),
   setup: () => sheetSetup(),
   'cat-movs': b => sheetCatMovs(b.dataset.id, b.dataset.ym, b.dataset.t),
