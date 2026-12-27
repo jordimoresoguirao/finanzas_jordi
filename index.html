@@ -1062,6 +1062,7 @@ function normCfg(d){
   { const d = Number(c.sueldo.avisoDia); c.sueldo.avisoDia = Number.isInteger(d) && d >= 1 && d <= 31 ? d : null; }
   c.unidos = c.unidos && typeof c.unidos === 'object' && !Array.isArray(c.unidos) ? Object.fromEntries(Object.entries(c.unidos).filter(([k, v]) => k && typeof v === 'string' && v.trim())) : {};
   c.distintos = Array.isArray(c.distintos) ? c.distintos.filter(x => typeof x === 'string') : [];
+  c.tarjetas = c.tarjetas && typeof c.tarjetas === 'object' && !Array.isArray(c.tarjetas) ? Object.fromEntries(Object.entries(c.tarjetas).filter(([k, v]) => k && typeof v === 'string' && v)) : {};
   if (c.ipc == null) c.ipc = IPC_DEF;
   c.nombre = c.nombre || 'Jordi';
   return c;
@@ -2371,7 +2372,7 @@ function sheetMov(m, pre = {}){
     <div class="fld" id="mMesW"><span class="lbl">Cuenta en el mes de</span><div class="seg" id="mMes" role="group" aria-label="Mes en que cuenta"><button type="button" data-o="-1"></button><button type="button" data-o="0"></button><button type="button" data-o="1"></button></div><span class="note">Si es la nómina del mes siguiente, o la del anterior, elige ese mes: contará en sus números.</span></div>
     <p class="note" id="mBaseNote" hidden></p>
     ${!edit ? '<label class="check"><input type="checkbox" id="mRepite"><span>Se repite todos los meses este mismo día</span></label>' : m.rec ? '<p class="note">Viene de un fijo mensual. Si lo cambias, solo cambia el de este mes.</p>' : ''}
-    ${m?.revisar && m?.wallet ? `<p class="note wnota">Apuntado solo desde el Wallet${m.wallet.tarjeta ? ` (${esc(m.wallet.tarjeta)})` : ''}${m.wallet.hora ? `, a las ${m.wallet.hora}` : ''}. Al guardar queda revisado.</p>` : ''}
+    ${m?.revisar && m?.wallet ? `<p class="note wnota">Apuntado solo desde el Wallet${m.wallet.tarjeta ? ` (${esc(m.wallet.tarjeta)})` : ''}${m.wallet.hora ? `, a las ${m.wallet.hora}` : ''}. ${m.wallet.nueva ? ' Elige abajo la cuenta de esta tarjeta y me acordaré.' : ''} Al guardar queda revisado.</p>` : ''}
     ${actions(edit)}${edit ? '<button type="button" class="btn danger" id="mDel">Eliminar movimiento</button>' : `<button type="button" class="btn danger" data-act="new-stby" style="color:var(--accent)">${ic('ticket', 18)} ¿Es un billete STBY? Apúntalo aquí</button>`}</form>`, root => {
     const q = s => root.querySelector(s), selC = q('#mCuenta'), selD = q('#mDesde'), selH = q('#mHacia'), cfg = S.cfg;
     setSel(selC, v('cuenta') || cfg.cuentaPrincipal); setSel(selD, v('desde') || cfg.cuentaPrincipal);
@@ -2493,7 +2494,7 @@ function sheetMov(m, pre = {}){
       if (doc.ticket == null) delete doc.ticket;
       const blob = tk.blob; tkUrl(null);
       closeSheet();
-      const ok = await guardar(async () => { if (nuevoTk) await fotosDB.set(nuevoTk, blob); await store.set('mov', id, doc); if (nuevoTk) encolarTicket(nuevoTk, 'subir'); if (viejo && viejo !== doc.ticket) borrarTicketLuego(viejo); },
+      const ok = await guardar(async () => { if (nuevoTk) await fotosDB.set(nuevoTk, blob); await store.set('mov', id, doc); if (m?.revisar && m.wallet?.tarjeta && doc.tipo === 'gasto') await aprenderTarjeta(m.wallet.tarjeta, doc.cuenta, id); if (nuevoTk) encolarTicket(nuevoTk, 'subir'); if (viejo && viejo !== doc.ticket) borrarTicketLuego(viejo); },
         edit ? 'Cambios guardados' : `Anotado: ${eur(val)}${doc.cat ? ` en ${catNombre(doc.cat)}` : ''}${nuevoTk ? ', con su ticket' : ''}`, edit ? null : () => guardar(async () => { await store.del('mov', id); if (nuevoTk) borrarTicketLuego(nuevoTk); }, 'Deshecho'));
       if (ok && repite){ await guardar(() => store.set('rec', uid('r'), {tipo:doc.tipo, detalle:doc.detalle || (doc.cat ? catNombre(doc.cat) : 'Traspaso'), importe:doc.importe, cat:doc.cat, cuenta:doc.cuenta, desde:doc.desde, hacia:doc.hacia, dia:Number(fecha.slice(8)), inicio:addMonths(ymOf(fecha), 1), activo:true, omitidos:[], creado:new Date().toISOString()}), 'Anotado y guardado como fijo mensual'); }
     });
@@ -3444,11 +3445,21 @@ function leerPagoWallet(txt, nombre){
   return {importe: v > 0 ? r2(v) : 0, comercio:String(d.comercio ?? '').trim(), tarjeta:String(d.tarjeta ?? '').trim(),
     fecha: f && f[2] >= '01' && f[2] <= '12' ? `${f[1]}-${f[2]}-${f[3]}` : hoyISO(), hora: f && f[4] ? `${f[4]}:${f[5]}` : null};
 }
-/* La cuenta de esa tarjeta: la que tenga su nombre (Revolut, BBVA…). Si no la reconoce, la tarjeta del sobre */
+/* La cuenta de esa tarjeta: la que le elegiste otra vez; si no, la que tenga su nombre (Revolut, Imagin…), primero bancos y la
+   tarjeta del sobre y luego huchas. Si no la reconoce, la del sobre, y te pide que la mires: al guardarla se acuerda */
 function cuentaWallet(tarjeta){
-  const t = normTxt(tarjeta), cs = S.cuentas.filter(c => c.tipo === 'banco' || c.tipo === 'sobre');
-  const c = cs.find(c => normTxt(c.nombre).split(' ').some(w => w.length >= 3 && w !== 'tarjeta' && t.split(' ').includes(w)));
-  return c?.id || S.cfg.sobre?.cuenta || S.cfg.cuentaPrincipal || cs[0]?.id || null;
+  const t = normTxt(tarjeta), ws = t.split(' '), ok = id => S.cuentas.some(c => c.id === id);
+  const ap = S.cfg.tarjetas?.[t]; if (t && ap && ok(ap)) return {id:ap, nueva:false};
+  const pr = n => normTxt(n).split(' ').some(w => w.length >= 3 && w !== 'tarjeta' && ws.includes(w));
+  const c = S.cuentas.find(c => (c.tipo === 'banco' || c.tipo === 'sobre') && pr(c.nombre)) || S.cuentas.find(c => c.tipo === 'hucha' && pr(c.nombre));
+  if (c) return {id:c.id, nueva:false};
+  return {id:S.cfg.sobre?.cuenta || S.cfg.cuentaPrincipal || S.cuentas[0]?.id || null, nueva:!!t};
+}
+/* Al revisar un pago del Wallet y guardarlo, la app se acuerda de la cuenta de esa tarjeta y la pone en los otros que esperan */
+async function aprenderTarjeta(tarjeta, cuenta, id){
+  const t = normTxt(tarjeta); if (!t || !cuenta) return;
+  if (S.cfg.tarjetas?.[t] !== cuenta) await store.setCfg({...S.cfg, tarjetas:{...(S.cfg.tarjetas || {}), [t]:cuenta}});
+  for (const m of walletRev()) if (m.id !== id && m.wallet?.nueva && normTxt(m.wallet.tarjeta) === t) await store.set('mov', m.id, {...strip(m), cuenta, wallet:{...m.wallet, nueva:false}});
 }
 /* La categoría: la que más has usado en ese comercio; si no, la de sus palabras; si no, «Otros» */
 function catWallet(comercio){
@@ -3474,9 +3485,9 @@ function recogerWallet(){
       const id = 'w-' + f.name.replace(/\.[a-z]+$/i, '').replace(/[^\w-]/g, '').slice(0, 60);
       if (S.movs.some(m => m.id === id) || vistos.includes(id)){ borrar.push(f); continue; }
       let r; try { r = await gh(url(`wallet/${encodeURIComponent(f.name)}`)); } catch(e){ if (e.code === 'no-existe') continue; throw e; }
-      const p = leerPagoWallet(b64.de(r.content || ''), f.name);
-      nuevos.push({id, doc:{fecha:p.fecha, tipo:'gasto', importe:p.importe, detalle:p.comercio || 'Pago con el Wallet', cat:catWallet(p.comercio), cuenta:cuentaWallet(p.tarjeta), desde:null, hacia:null, rec:null, mes:null,
-        revisar:true, wallet:{tarjeta:p.tarjeta, hora:p.hora}, creado:new Date().toISOString()}}); borrar.push(f);
+      const p = leerPagoWallet(b64.de(r.content || ''), f.name), cw = cuentaWallet(p.tarjeta);
+      nuevos.push({id, doc:{fecha:p.fecha, tipo:'gasto', importe:p.importe, detalle:p.comercio || 'Pago con el Wallet', cat:catWallet(p.comercio), cuenta:cw.id, desde:null, hacia:null, rec:null, mes:null,
+        revisar:true, wallet:{tarjeta:p.tarjeta, hora:p.hora, ...(cw.nueva ? {nueva:true} : {})}, creado:new Date().toISOString()}}); borrar.push(f);
     }
     if (nuevos.length){
       const ok = await guardar(async () => { for (const n of nuevos) await store.set('mov', n.id, n.doc); },
@@ -3489,20 +3500,22 @@ function recogerWallet(){
 }
 /* En Inicio: los pagos que ha apuntado el Wallet, para revisar la categoría */
 const walletRev = () => S.movs.filter(m => m.revisar && String(m.id).startsWith('w-')).sort((a, b) => (a.fecha + a.id) < (b.fecha + b.id) ? 1 : -1);
+const listoWallet = m => m.importe > 0 && !m.wallet?.nueva;
 const dupWallet = m => m.importe > 0 && S.movs.find(x => x.id !== m.id && x.tipo === 'gasto' && !String(x.id).startsWith('w-') && x.fecha === m.fecha && Math.abs(x.importe - m.importe) < .005);
 function vWallet(){
   const ms = walletRev(); if (!ms.length) return '';
   const fila = m => { const d = dupWallet(m), hora = m.wallet?.hora ? ` a las ${m.wallet.hora}` : '';
     return `<button class="row" data-act="edit-mov" data-id="${esc(m.id)}">${icoCat(m.cat)}<span class="r-main"><span class="r-t">${esc(m.detalle)}</span><span class="r-s">${esc(catNombre(m.cat))}, ${esc(ctaNombre(m.cuenta))}, ${m.fecha === hoyISO() ? 'hoy' : fechaDM(m.fecha)}${hora}</span>
+      ${m.wallet?.nueva ? `<span class="r-s warn-t">Tarjeta nueva, «${esc(m.wallet.tarjeta)}»: toca y elige su cuenta. Me acordaré para las próximas</span>` : ''}
       ${!m.importe ? '<span class="r-s warn-t">El iPhone no ha pasado el importe: toca para ponerlo</span>' : d ? `<span class="r-s warn-t">¿Repetido? Ya tienes «${esc(d.detalle || catNombre(d.cat))}» de ${eur(d.importe)} ese día</span>` : ''}</span>
       <span class="r-v">${m.importe ? eur(-m.importe) : '<span class="warn-t">Sin importe</span>'}</span></button>`; };
-  const okN = ms.filter(m => m.importe > 0).length;
+  const okN = ms.filter(listoWallet).length;
   return `<section class="card nudge" id="walletCard"><div style="display:grid;gap:6px"><h2 class="big">${ms.length === 1 ? 'Apuntado desde el Wallet' : `${ms.length} pagos del Wallet`}</h2><p class="muted">Mira que la categoría y la cuenta estén bien. Toca uno para cambiarlo o borrarlo.</p></div>
     <div class="wlist">${ms.map(fila).join('')}</div>
     ${okN ? `<div class="recbtns"><button class="btn primary" data-act="wallet-ok">${okN === 1 ? 'Está bien' : 'Están bien'}</button></div>` : ''}</section>`;
 }
 async function walletOk(){
-  const ms = walletRev().filter(m => m.importe > 0); if (!ms.length) return;
+  const ms = walletRev().filter(listoWallet); if (!ms.length) return;
   await guardar(async () => { for (const m of ms){ const o = strip(m); delete o.revisar; await store.set('mov', m.id, o); } }, ms.length === 1 ? 'Revisado' : `${ms.length} pagos revisados`);
 }
 /* Ajustes: cómo hacer el atajo, con lo que hay que copiar ya puesto */
@@ -3514,13 +3527,13 @@ function sheetWallet(){
   const paso = (n, t, x = '') => `<li class="wpaso"><span class="wnum">${n}</span><div><p>${t}</p>${x}</div></li>`;
   openSheet('Pagos del Wallet', `<div class="form"><p class="lead">Cada vez que pagues con el iPhone o el reloj, un atajo deja el pago en tu GitHub. La próxima vez que abras la app, lo apunta como gasto y te lo enseña en Inicio para que lo revises.</p>
     <ol class="wpasos">
-      ${paso(1, '<b>Crea un token para el atajo</b> en GitHub: Fine-grained token, solo para el repositorio <b>' + esc(S.sync.repo) + '</b>, con el permiso <b>Contents: Read and write</b>. Copia el token: lo pegarás en el paso 5.', '<a class="btn ghost sm" href="https://github.com/settings/personal-access-tokens/new" target="_blank" rel="noopener">Abrir GitHub</a>')}
-      ${paso(2, 'En la app <b>Atajos</b>: pestaña <b>Automatización</b> → <b>+</b> → <b>Transacción</b>. Elige tus tarjetas, marca <b>Ejecutar inmediatamente</b> y toca <b>Siguiente</b> → <b>Nuevo atajo en blanco</b>.')}
-      ${paso(3, 'Añade la acción <b>Texto</b> y escribe tres líneas, cada una con una variable de <b>Entrada del atajo</b>: <b>Importe</b>, <b>Comercio</b> y <b>Tarjeta</b>.')}
+      ${paso(1, '<b>Crea un token para el atajo</b> en GitHub: Fine-grained token, solo para el repositorio <b>' + esc(S.sync.repo) + '</b>, con el permiso <b>Contents: Read and write</b> («Metadata: Read-only» se pone solo). Mira que en «Repository access» salga ese repositorio: si no, GitHub contesta «Not Found». Copia el token: lo pegarás en el paso 6.', '<a class="btn ghost sm" href="https://github.com/settings/personal-access-tokens/new" target="_blank" rel="noopener">Abrir GitHub</a>')}
+      ${paso(2, 'En la app <b>Atajos</b>, crea la automatización de la <b>Cartera</b>: según tu iOS sale como <b>Transacción</b> o <b>«Al usar… tarjeta»</b>. Elige tus tarjetas y deja activado <b>Automatización</b> (o <b>Ejecutar inmediatamente</b>). <b>Notificaciones</b>, si quieres un aviso al pagar.')}
+      ${paso(3, 'Añade la acción <b>Texto</b> y escribe tres líneas, cada una con una variable de la tarjeta: <b>Importe</b>, <b>Comercio</b> y <b>Tarjeta o pase</b>.')}
       ${paso(4, 'Añade <b>Codificar en Base64</b>. En sus opciones, <b>Saltos de línea: Ninguno</b>.')}
-      ${paso(5, 'Añade <b>Obtener contenido de URL</b>. En la URL, pega esta dirección y, justo al final, añade la variable <b>Fecha actual</b> con formato personalizado <b>yyyyMMdd-HHmmss</b>.', `<p class="wcode">${esc(walletUrl())}</p><div class="recbtns">${cp(walletUrl(), 'Copiar la dirección')}${cp('yyyyMMdd-HHmmss', 'Copiar el formato')}</div>`)}
-      ${paso(6, 'En esa misma acción toca <b>Mostrar más</b>: <b>Método: PUT</b>. En <b>Cabeceras</b>, añade <b>Authorization</b> con el valor <b>Bearer</b>, un espacio y tu token. En <b>Cuerpo de la solicitud: JSON</b>, añade dos campos de texto: <b>message</b> con «Pago del Wallet» y <b>content</b> con la variable <b>Texto codificado</b>.')}
-      ${paso(7, '<b>Pruébalo:</b> paga algo con el iPhone y abre esta app. Te saldrá en Inicio.')}
+      ${paso(5, 'Añade <b>Obtener contenido de URL</b>. Si en la URL se pone sola una variable, bórrala. Pega esta dirección y, justo al final, añade la variable <b>Fecha actual</b> con formato personalizado <b>yyyyMMdd-HHmmss</b>.', `<p class="wcode">${esc(walletUrl())}</p><div class="recbtns">${cp(walletUrl(), 'Copiar la dirección')}${cp('yyyyMMdd-HHmmss', 'Copiar el formato')}</div>`)}
+      ${paso(6, 'En esa misma acción toca <b>Mostrar más</b>: <b>Método: PUT</b>. En <b>Cabeceras</b>, añade <b>Authorization</b> con el valor <b>Bearer</b>, un espacio y tu token. En <b>Cuerpo de la solicitud: JSON</b>, añade dos campos de texto: <b>message</b> con «Pago del Wallet» y <b>content</b> con la variable <b>Codificación Base64</b>.')}
+      ${paso(7, '<b>Pruébalo:</b> toca <b>▶</b> en el atajo y abre esta app: en Inicio sale «Pago con el Wallet» sin importe. Bórralo y ya está.')}
     </ol>
     <p class="note">El token lo pegas tú en el atajo, en el iPhone. Solo sirve para tu repositorio privado. Los nombres de los botones de Atajos pueden cambiar un poco según la versión de iOS.</p>
     <p class="muted">${esc(walletResumen())}.</p></div>`);
