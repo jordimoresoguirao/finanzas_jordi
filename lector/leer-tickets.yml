@@ -23,7 +23,11 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
+      # Siempre la última versión de main, no la del push que lanzó esta pasada: si subes dos tickets seguidos,
+      # la segunda pasada espera a la primera y así ve lo que ya leyó (si no, lo relee y choca al guardar)
       - uses: actions/checkout@v4
+        with:
+          ref: main
       - name: Coger el programa del lector
         uses: actions/checkout@v4
         with:
