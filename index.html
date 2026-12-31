@@ -426,18 +426,6 @@ details[open].card>summary .chev{transform:rotate(90deg)}
 .split{display:grid;grid-template-columns:1fr 1fr;gap:12px;border-top:1px solid var(--line);padding-top:14px}
 .split p{font-size:11.5px;color:var(--ink-2)}
 .split b{display:block;font-size:clamp(18px,5.4vw,21.5px);font-weight:800;font-variant-numeric:tabular-nums;letter-spacing:-.02em;color:var(--ink)}
-.tscroll{overflow-x:auto;-webkit-overflow-scrolling:touch;border-radius:12px}
-.ptable{border-collapse:separate;border-spacing:0;font-size:12px;font-variant-numeric:tabular-nums}
-.ptable th,.ptable td{padding:9px 10px;text-align:right;white-space:nowrap;border-bottom:1px solid var(--line)}
-.ptable thead th{font-weight:700;vertical-align:bottom}
-.ptable thead th small{display:block;font-weight:500;color:var(--ink-3);font-size:11px}
-.ptable td small{display:block;font-size:11px;color:var(--ink-3);font-weight:500}
-.ptable th[scope=row]{text-align:left;position:sticky;left:0;background:var(--surface);font-weight:500;white-space:normal;min-width:132px;max-width:150px;z-index:1}
-.ptable th[scope=row] small{display:block;color:var(--ink-3);font-size:11px}
-.ptable thead th:first-child{position:sticky;left:0;background:var(--surface);z-index:1}
-.ptable tr.tot th,.ptable tr.tot td{font-weight:800;border-bottom-color:var(--ink-3)}
-.ptable td.cur{background:var(--surface-2)}
-.ptable .dim{color:var(--ink-3)}
 details.how{font-size:12px;color:var(--ink-2)}
 details.how summary{cursor:pointer;color:var(--accent);font-weight:700}
 details.how p{margin-top:8px}
@@ -517,6 +505,8 @@ a.btn{text-decoration:none;color:inherit}
 .cuenta{font-size:14px;gap:12px}.cuenta dl{gap:11px}.cuenta dd{font-weight:700}.cuenta dd.p{color:var(--pos)}.cuenta .tot dd{font-weight:800}.cuenta .tot.neg dd{color:var(--neg)}
 .calc dl div{display:flex;justify-content:space-between;gap:10px}
 .calc dt{color:var(--ink-2)}
+.plm{display:grid;gap:9px;border-top:1px solid var(--line);padding-top:12px}.card>.plm{border-top:0;padding-top:0}.plr{display:flex;justify-content:space-between;align-items:baseline;gap:12px;width:100%;min-height:32px;padding:0;border:0;background:none;color:var(--ink-2);font:inherit;text-align:left}.plr b{font-weight:700;color:var(--ink);font-variant-numeric:tabular-nums;white-space:nowrap}.plr b.p{color:var(--pos)}.plr small{display:block;font-size:12px;color:var(--ink-3)}
+.pla{justify-self:start;min-height:36px;padding:0;border:0;background:none;color:var(--accent);font:600 13.5px var(--f-body);text-align:left}
 /* La «i» y su bocadillo: el detalle solo sale si lo tocas */
 .cuenta dl>div{position:relative}
 .inf{position:relative;display:inline-grid;place-items:center;width:17px;height:17px;margin-left:7px;padding:0;border:1.4px solid currentColor;border-radius:50%;background:none;color:var(--ink-3);font:800 10.5px/1 var(--f-body);vertical-align:1px}
@@ -2270,15 +2260,18 @@ function destAhorro(ym, junto = true){
 const cierraBoc = () => { for (const d of document.querySelectorAll('.boc:not([hidden])')){ d.hidden = true; d.closest('div').querySelector('.inf')?.setAttribute('aria-expanded', 'false'); } };
 document.addEventListener('pointerdown', e => { if (!e.target.closest('.inf')) cierraBoc(); });   /* tocar en cualquier sitio lo cierra; el «click» del iPhone no llega si tocas donde no hay botón */
 document.addEventListener('keydown', e => { if (e.key === 'Escape') cierraBoc(); });
+/* Lo que ya sabes que viene (un viaje, una compra a plazos, un bono…): sale en su mes y se toca para cambiarlo */
+const filasPlan = (ps, conMes) => ps.map(p => `<button class="plr" data-act="edit-plan" data-id="${esc(p.id)}"><span>${esc(p.detalle)}${conMes ? `<small>${cap(mesAnyo(p.mes))}</small>` : p.cuotas > 1 ? `<small>${p.cuotas} cuotas, hasta ${mesAnyo(addMonths(p.mes, p.cuotas - 1))}</small>` : ''}</span><b class="${p.tipo === 'ingreso' ? 'p' : ''}">${eur(p.tipo === 'ingreso' ? p.importe : -p.importe, {signo:p.tipo === 'ingreso'})}</b></button>`).join('');
 function detalleMes(ym, rows){
   const hoy = hoyISO(), cur = rows[0].ym, R = realMes(ym);
   const lst = xs => xs.map((x, i) => `${i && i === xs.length - 1 ? ' y ' : i ? ', ' : ''}${x}`).join('');
   const nom = R.nom ? `Nómina del ${lst(R.nomF.map(fechaDM))}` : '';
-  let ing, fij, apa, gas, neto, dIng, dFij = [], dGas, nGas = '';   /* d…: lo que sale en el bocadillo de la «i» */
+  let ing, fij, apa, gas, neto, dIng, nIng = '', dFij = [], dGas, nGas = '';   /* d…: lo que sale en el bocadillo de la «i» */
   if (ym > cur){
     const r = rows.find(x => x.ym === ym), n = recargasEnMes(ym, Number(S.cfg.sobre.dia) || 0);
     ing = r.ing + (r.stby || 0) + r.plIng; apa = r.apar; fij = r.gas - r.sobre - r.apar; gas = r.sobre + r.plGas; neto = r.neto;
     dIng = [[nom || 'Nómina prevista', r.ing], ['STBY', r.stby], ['Planificados', r.plIng]];
+    if (!nom){ const rc = S.recs.find(x => x.tipo === 'ingreso' && x.cat === 'nomina' && x.variable && x.activo !== false), e = rc && estNomina(rc); if (e) nIng = !e.n ? 'La nómina es tu estimación.' : e.n === 1 ? 'La nómina es la última que cobraste.' : `La nómina es la media de las últimas ${e.n}.`; }
     dGas = [[`El sobre, ${n} ${diaPl(S.cfg.sobre.dia)}`, r.sobre], ['Planificados', r.plGas]];
   } else {
     const M = ym === cur ? sobraMes(hoy) : {pendIng:0, pendFijos:0, pendHuchas:0, sobre:0, plan:0, sobra:R.neto}, otros = r2(R.ing - R.nom);
@@ -2296,43 +2289,21 @@ function detalleMes(ym, rows){
   const dest = destAhorro(ym, false), pos = dest.filter(x => x.v > 0), aho = r2(pos.reduce((a, x) => a + x.v, 0)), libre = r2(neto - aho), sac = R.deAhorro ? [] : dest.filter(x => x.v < 0);
   const guarda = aho > 0 ? `<div><dt>Guardado en ${pos.length === 1 ? esc(pos[0].n) : 'ahorro e inversión'}</dt><dd>${eur(aho)}</dd></div>${libre >= 0 ? `<div><dt>${pas ? 'Te quedaron libres' : 'Te quedan libres'}</dt><dd>${eur(libre)}</dd></div>` : ''}` : '';
   const nota = sac.length ? `<p>Sacaste ${lst(sac.map(x => `${eur(-x.v)} de ${esc(x.n)}`))}.</p>` : '';
-  return `<div class="calc cuenta"><h3 class="section-t">${cap(mesNombre(ym))}, ${pas ? 'mes cerrado' : ym === cur ? 'en curso' : 'previsto'}</h3><dl>${fila(ym > cur ? 'Ingresos' : 'Ingresado', ing, dIng)}${fila(`Sacado de ${esc(R.sacadoDe.join(' y ') || 'tus ahorros')}`, R.deAhorro)}${fila('Fijos', -fij, dFij)}${fila('Apartado en huchas', -apa)}${fila('Gastos', -gas, dGas, nGas)}<div class="tot${falta ? ' neg' : ''}"><dt>${tot}</dt><dd>${eur(Math.abs(neto))}</dd></div>${guarda}</dl>${nota}</div>`;
+  const pls = ym >= cur ? S.plans.filter(p => planEnMes(p, ym)) : [];
+  const plan = (pls.length ? `<div class="plm"><h3 class="section-t">Planificado, ya contado arriba</h3>${filasPlan(pls)}</div>` : '') + (ym > cur ? `<button class="pla" data-act="new-plan" data-t="gasto" data-m="${ym}">+ ¿Ya sabes de un gasto en ${mesNombre(ym)}?</button>` : '');
+  return `<div class="calc cuenta"><h3 class="section-t">${cap(mesNombre(ym))}, ${pas ? 'mes cerrado' : ym === cur ? 'en curso' : 'previsto'}</h3><dl>${fila(ym > cur ? 'Ingresos' : 'Ingresado', ing, dIng, nIng)}${fila(`Sacado de ${esc(R.sacadoDe.join(' y ') || 'tus ahorros')}`, R.deAhorro)}${fila('Fijos', -fij, dFij)}${fila('Apartado en huchas', -apa)}${fila('Gastos', -gas, dGas, nGas)}<div class="tot${falta ? ' neg' : ''}"><dt>${tot}</dt><dd>${eur(Math.abs(neto))}</dd></div>${guarda}</dl>${nota}${plan}</div>`;
 }
 function vFuturo(){
-  const {rows, hist} = proyeccion(false), cur = rows[0].ym, conIpc = proyeccion(true).rows, menosIpc = r2(rows[rows.length - 1].acum - conIpc[conIpc.length - 1].acum);
+  const {rows, hist} = proyeccion(false), cur = rows[0].ym;
   const bars = [...hist.map(h => ({ym:h.ym, v:h.neto, real:true})), ...rows.slice(0, 7).map((r,i) => ({ym:r.ym, v:r.neto, real:false, cur:i === 0}))];
   const sumHist = r2(hist.reduce((a,h) => a + h.neto, 0)), next6 = r2(rows.slice(1, 7).reduce((a,r) => a + r.neto, 0));
-  const cell = (v, opt = {}) => v ? `<td class="${opt.cur ? 'cur' : ''} ${opt.neg && v < 0 ? 'neg' : ''}">${eur(v, {dec:0})}</td>` : `<td class="dim ${opt.cur ? 'cur' : ''}">—</td>`;
-  const media = hist.length >= 2 ? (() => { const n = hist.length, i = hist.reduce((a,h) => a + h.ing, 0)/n, g = hist.reduce((a,h) => a + h.gas + h.huchas, 0)/n; return `<p class="muted">Tu media de los últimos ${n} meses cerrados: ingresos ${eur(i, {dec:0})}, gastos y huchas ${eur(g, {dec:0})}, ahorro ${eur(i - g, {dec:0})} al mes.</p>`; })() : '';
-  const plans = [...S.plans].sort((a,b) => a.mes < b.mes ? -1 : 1), im = ipcMes();
-  return `<section class="card"><div style="display:grid;gap:4px"><h2>Lo que te sobra cada mes</h2><p class="muted">Lo que entra, menos lo que gastas y lo que apartas en huchas. Lo que pasas a ahorro e inversión cuenta como ahorro.</p></div>
+  const sel = bars.some(x => x.ym === S.anaMes) ? S.anaMes : cur, ult = bars[bars.length - 1].ym, lejos = S.plans.filter(p => p.mes > ult);
+  return `<section class="card"><div style="display:grid;gap:4px"><h2>Lo que te sobra cada mes</h2><p class="muted">Toca un mes para ver su cuenta.</p></div>
     <div class="legend"><span><i class="lg-real"></i>Mes cerrado</span><span><i class="lg-proj"></i>Previsto</span></div>
-    ${chartSVG(bars, S.anaMes)}
+    ${chartSVG(bars, sel)}
     <div class="split"><p>${hist.length ? (hist.length === 1 ? `Sobró en ${mesNombre(hist[0].ym)}` : `Sobró ${MESES_C[Number(hist[0].ym.slice(5))-1]}–${MESES_C[Number(hist[hist.length-1].ym.slice(5))-1]}`) : `Previsto en ${mesNombre(cur)}`}<b class="${(hist.length ? sumHist : rows[0].neto) < 0 ? 'neg' : ''}">${eur(hist.length ? sumHist : rows[0].neto, {dec:0})}</b></p><p>Próximos 6 meses<b class="${next6 < 0 ? 'neg' : ''}">${eur(next6, {dec:0})}</b></p></div>
-    ${S.anaMes && bars.some(x => x.ym === S.anaMes) ? detalleMes(S.anaMes, rows) : ''}
-    ${!S.recs.length ? `<p class="banner">Aún no tienes fijos. Añade la nómina y los gastos fijos para que la proyección tenga sentido.</p>` : ''}</section>
-   <section class="card"><h2>Mes a mes</h2>
-    <p class="muted">Con los precios de hoy.${menosIpc >= 1 ? ` Si los precios suben como el IPC (${fmtIn(ipcAnual())} % al año), el sobre y tus gastos fijos costarán algo más: en 12 meses ahorrarías unos ${eur(menosIpc, {dec:0})} menos.` : ''}</p>
-    <div class="tscroll"><table class="ptable"><thead><tr><th scope="col"><span class="sr">Concepto</span></th>${rows.map(r => `<th scope="col">${cap(mesCorto(r.ym))}${r.actual ? '<small>en curso</small>' : ''}</th>`).join('')}</tr></thead><tbody>
-      <tr><th scope="row">Ingresos previstos<small>nómina y pagas extra</small></th>${rows.map(r => cell(r.ing, {cur:r.actual})).join('')}</tr>
-      ${rows.some(r => r.stby) ? `<tr><th scope="row">+ Del STBY<small>lo que pasaste de la hucha</small></th>${rows.map(r => cell(r.stby, {cur:r.actual})).join('')}</tr>` : ''}
-      <tr><th scope="row">+ Ingresos planificados</th>${rows.map(r => cell(r.plIng, {cur:r.actual})).join('')}</tr>
-      <tr><th scope="row">Gastos fijos<small>con préstamo y huchas</small></th>${rows.map(r => cell(r.gas - r.sobre ? -(r.gas - r.sobre) : 0, {cur:r.actual})).join('')}</tr>
-      <tr><th scope="row">Sobre<small>según las recargas del mes</small></th>${rows.map(r => { const dS = Number(S.cfg.sobre.dia) || 0, n = recargasEnMes(r.ym, dS); return r.sobre ? `<td class="${r.actual ? 'cur' : ''}">${eur(-r.sobre, {dec:0})}<small>${n} ${diaPl(dS)}</small></td>` : `<td class="dim ${r.actual ? 'cur' : ''}">—</td>`; }).join('')}</tr>
-      <tr><th scope="row">+ Gastos planificados</th>${rows.map(r => cell(r.plGas ? -r.plGas : 0, {cur:r.actual})).join('')}</tr>
-      <tr><th scope="row">Lo que llevas<small>ingresos − gastos − huchas</small></th>${rows.map(r => r.actual ? cell(r.real, {cur:true, neg:true}) : '<td class="dim">—</td>').join('')}</tr>
-      <tr class="tot"><th scope="row">Te sobra</th>${rows.map(r => `<td class="${r.actual ? 'cur' : ''} ${r.neto < 0 ? 'neg' : ''}">${eur(r.neto, {dec:0})}</td>`).join('')}</tr>
-      <tr><th scope="row">Acumulado</th>${rows.map(r => `<td class="${r.actual ? 'cur' : ''} ${r.acum < 0 ? 'neg' : ''}">${eur(r.acum, {dec:0})}</td>`).join('')}</tr>
-    </tbody></table></div>
-    <p class="muted">Desliza la tabla para ver los 12 meses.</p>${media}${notaNomina()}
-    <details class="how"><summary>Cómo se calcula</summary><p>Ingresos y gastos fijos salen de tus fijos de cada mes. Si tu nómina cambia cada mes, se usa la media de las últimas tres que hayas anotado; si la de un mes ya la has cobrado, se usa lo que cobraste. El sobre cuenta las recargas reales de cada mes: 4 o 5 según cuántos ${diaPl(S.cfg.sobre.dia)} tenga. Las pagas extra salen de Ajustes → Sueldo y pagas. La cuota del préstamo deja de contar cuando lo terminas. Lo que apartas en huchas para gastos cuenta como gasto previsto, porque lo vas a gastar. Lo que va a ahorro e inversión no es gasto: es parte del ahorro. El mes en curso se queda con lo que ya has anotado o con lo previsto, lo que sea mayor. Los meses cerrados se calculan igual, con lo que de verdad entró, gastaste y apartaste.</p></details></section>
-   <section class="card"><div style="display:grid;gap:4px"><h2>Gastos e ingresos planificados</h2><p class="muted">Lo que ya sabes que viene: un viaje, regalos, una compra a plazos, un bono…</p></div>
-    <div class="recbtns"><button class="btn small primary" data-act="new-plan" data-t="gasto">+ Gasto futuro</button><button class="btn small ghost" data-act="new-plan" data-t="ingreso">+ Ingreso futuro</button></div>
-    ${plans.length ? `<div class="mlist">${plans.map(p => {
-      const finYm = addMonths(p.mes, p.cuotas - 1), done = finYm < cur, vh = p.cuotas > 1 && p.tipo === 'gasto' ? valorHoy(p, im, cur) : 0, tot = r2(p.importe*p.cuotas);
-      const nota = vh ? `En euros de hoy, ${p.cuotas} cuotas (${eur(tot, {dec:0})}) te cuestan ${eur(vh, {dec:0})}${p.contado > 0 ? (vh < p.contado ? `, un ${pct(1 - vh/p.contado)} menos que al contado (${eur(p.contado, {dec:0})})` : `, más que al contado (${eur(p.contado, {dec:0})})`) : ''}.` : '';
-      return `<button class="mrow" data-act="edit-plan" data-id="${esc(p.id)}"><span class="mmain"><span class="mtitle">${esc(p.detalle)}</span><span class="mmeta"><span class="pill ${p.tipo}">${TIPO_L[p.tipo]}</span> ${esc(p.cat ? catNombre(p.cat) + ', ' : '')}${p.cuotas > 1 ? `${p.cuotas} cuotas, de ${mesCorto(p.mes)} a ${mesCorto(finYm)}` : cap(mesAnyo(p.mes))}${done ? ', <b>terminado</b>' : ''}</span>${nota ? `<span class="t-s">${nota}</span>` : ''}</span><span class="mamt ${p.tipo === 'ingreso' ? 'pos' : ''}">${p.tipo === 'gasto' ? eur(-p.importe) : eur(p.importe, {signo:true})}${p.cuotas > 1 ? '<br><small class="muted">al mes</small>' : ''}</span></button>`;
-    }).join('')}</div>` : ''}</section>`;
+    ${detalleMes(sel, rows)}${lejos.length ? `<div class="plm"><h3 class="section-t">Más adelante</h3>${filasPlan(lejos, true)}</div>` : ''}
+    ${!S.recs.length ? `<p class="banner">Aún no tienes fijos. Añade la nómina y los gastos fijos para que la proyección tenga sentido.</p>` : ''}</section>`;
 }
 
 /* ----- Ajustes ----- */
@@ -2864,8 +2835,8 @@ function sheetRec(rc, tipoIni){
 }
 
 /* Planificado */
-function sheetPlan(p, tipoIni){
-  const edit = !!p, st = {tipo: p?.tipo || tipoIni || 'gasto'}, cur = ymOf(hoyISO()), nx = addMonths(cur, 1);
+function sheetPlan(p, tipoIni, mesIni){
+  const edit = !!p, st = {tipo: p?.tipo || tipoIni || 'gasto'}, cur = ymOf(hoyISO()), nx = mesIni || addMonths(cur, 1);
   openSheet(edit ? 'Editar planificado' : (st.tipo === 'gasto' ? 'Nuevo gasto planificado' : 'Nuevo ingreso planificado'), `<form id="fPlan" class="form" novalidate>
     ${segHTML(['gasto','ingreso'], st.tipo)}<p class="hint">Se suma a la proyección en el mes que elijas. No se anota como movimiento.</p>
     <div class="fld"><label for="pDet">Detalle</label><input id="pDet" autocomplete="off" placeholder="Ej: Vacaciones de Navidad" value="${esc(p?.detalle || '')}"></div>
@@ -4091,7 +4062,7 @@ const ACT = {
   'new-rec': b => sheetRec(null, b.dataset.t), 'edit-rec': b => { const r = S.recs.find(x => x.id === b.dataset.id); if (r) sheetRec(r); },
   'toggle-rec': b => { const rc = S.recs.find(x => x.id === b.dataset.id); if (!rc) return; const on = rc.activo === false; guardar(() => store.set('rec', rc.id, {...strip(rc), activo:on}), on ? 'Fijo reanudado' : 'Fijo en pausa').then(ok => { if (ok && on) setTimeout(generarRecurrentes, 400); }); },
   'ver-recs': () => sheetFijos(),
-  'new-plan': b => sheetPlan(null, b.dataset.t), 'edit-plan': b => { const p = S.plans.find(x => x.id === b.dataset.id); if (p) sheetPlan(p); },
+  'new-plan': b => sheetPlan(null, b.dataset.t, b.dataset.m), 'edit-plan': b => { const p = S.plans.find(x => x.id === b.dataset.id); if (p) sheetPlan(p); },
   'new-cuenta': () => sheetCuenta(), 'edit-cuenta': b => { const c = S.cuentas.find(x => x.id === b.dataset.id); if (c) sheetCuenta(c); },
   'new-deuda': () => sheetDeuda(), 'edit-deuda': b => { const d = S.deudas.find(x => x.id === b.dataset.id); if (d) sheetDeuda(d); },
   'new-obj': b => sheetObj(null, b.dataset.preset), 'edit-obj': b => { const o = S.objs.find(x => x.id === b.dataset.id); if (o) sheetObj(o); },
