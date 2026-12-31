@@ -740,8 +740,8 @@ body.locked{overflow:hidden}
 .dias button i{width:14px;border-radius:5px;background:#B9C7BD;height:max(4px,calc(var(--h)*38px))}.dias button.v0 i{background:var(--line)}
 .dias button.hoy b{color:var(--accent)}.dias button[aria-pressed="true"] b,.dias button[aria-pressed="true"] small{color:var(--ink)}.dias button[aria-pressed="true"] i{background:var(--accent)}
 .dias button.fut{opacity:.55}
-.dias>.dm{position:absolute;z-index:0;left:0;top:0;height:100%;width:calc(100%/var(--n));background:var(--accent-tint);border-radius:14px;pointer-events:none;transform:translateX(calc(var(--i)*100%));transition:transform .34s cubic-bezier(.3,1.3,.5,1)}
-.dias.sin>.dm{transition:none}
+/* Con «left» y no con translateX(%): el iPhone redondea el ancho de un día y, a final de mes, la sombra se queda atrás de la barra */
+.dias>.dm{position:absolute;z-index:0;left:calc(var(--i)*100%/var(--n));top:0;height:100%;width:calc(100%/var(--n));background:var(--accent-tint);border-radius:14px;pointer-events:none;transition:left .34s cubic-bezier(.3,1.3,.5,1)}
 .dias.mes button{height:62px;padding-bottom:6px}.dias.mes button i{width:min(6px,70%);border-radius:3px}.dias.mes>.dm{border-radius:7px}
 .dias button.corta i{-webkit-mask:linear-gradient(#000 0 0) 0 0/100% 7px no-repeat,linear-gradient(#000 0 0) 0 100%/100% calc(100% - 10px) no-repeat;mask:linear-gradient(#000 0 0) 0 0/100% 7px no-repeat,linear-gradient(#000 0 0) 0 100%/100% calc(100% - 10px) no-repeat}
 .dpie{position:relative;height:18px;font-size:11.5px;color:var(--ink-3);font-weight:600;margin-top:-6px}.dpie span{position:absolute;top:0;white-space:nowrap}
@@ -1639,7 +1639,6 @@ function diasDatos(ini, n, entra){
   return D;
 }
 const diaSel = (D, hoy) => D.find(d => d.f === S.dia) || D.find(d => d.f === hoy) || D[0];
-const pctDia = (i, n) => Math.min(91, Math.max(9, (i + .5)/n*100)).toFixed(1);
 const lblDia = (f, hoy) => f === hoy ? `Hoy, ${Number(f.slice(8))}` : fechaCorta(f).replace(/ \w+$/, '');
 function diasHTML(D, hoy){
   const n = D.length, mes = n > 7, sel = diaSel(D, hoy), i = D.indexOf(sel), vs = D.map(d => d.v).filter(v => v > 0).sort((a,b) => b - a);
@@ -1674,8 +1673,10 @@ function montaDias(v){
 }
 function pieDia(){
   const {c, bs, hoy} = diasD, s = c.parentElement.querySelector('.dpie'); if (!s) return;
-  const i = bs.findIndex(b => b.getAttribute('aria-pressed') === 'true'), p = Number(pctDia(i, bs.length)), el = s.querySelector('.sel');
-  el.style.left = p + '%'; el.textContent = lblDia(bs[i].dataset.f, hoy); s.querySelector('.a').hidden = p < 24; s.querySelector('.z').hidden = p > 76;
+  const i = bs.findIndex(b => b.getAttribute('aria-pressed') === 'true'), el = s.querySelector('.sel'); el.textContent = lblDia(bs[i].dataset.f, hoy);
+  /* Centrado bajo su barra; en los extremos, sin salirse */
+  const m = el.offsetWidth/2/(s.offsetWidth || 1)*100, p = Math.min(100 - m, Math.max(m, (i + .5)/bs.length*100)); el.style.left = p + '%';
+  s.querySelector('.a').hidden = p < 24; s.querySelector('.z').hidden = p > 76;
 }
 function ponDia(f){
   if (!diasD) return; const {c, bs, hoy, sem, D} = diasD, i = bs.findIndex(b => b.dataset.f === f), a = bs.findIndex(b => b.getAttribute('aria-pressed') === 'true'); if (i < 0 || i === a) return;
