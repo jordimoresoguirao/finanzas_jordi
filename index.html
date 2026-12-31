@@ -722,7 +722,7 @@ body.locked{overflow:hidden}
 .rd-c{display:inline-block;position:relative;clip-path:inset(-.04em -.14em)}.rd-c>rd-b{visibility:hidden}
 .rd-t{position:absolute;left:0;top:0;width:100%;display:grid;will-change:transform}.rd-t>rd-i{display:block;text-align:center}
 /* El sobre: los billetes que asoman son lo que te queda */
-.hsob{--sw:clamp(108px,32vw,130px);display:grid;grid-template-columns:minmax(0,1fr) auto;gap:10px;align-items:center;margin-top:14px;text-align:left;min-height:calc(var(--sw)*.886)}
+.hsob{--sw:clamp(108px,32vw,130px);display:grid;grid-template-columns:minmax(0,1fr) auto;gap:10px;align-items:center;margin-top:14px;text-align:center;min-height:calc(var(--sw)*.886)}
 .hsob.solo{grid-template-columns:minmax(0,1fr)}.hsob.solo .hsal{margin:0}.hsob.solo .big{font-size:clamp(38px,12.3vw,50px)}
 .hsob .big{font-size:clamp(33px,10.6vw,46px)}.hsob .k,.hsob .sub{font-size:13px}.sobre text{font-variant-numeric:tabular-nums}.hsob .sub{white-space:normal;text-wrap:balance}
 .sobre{width:var(--sw);height:auto;display:block;overflow:visible;filter:drop-shadow(0 10px 14px rgba(0,0,0,.28));-webkit-user-select:none;user-select:none}
@@ -1553,7 +1553,7 @@ function vHdrInicio(hoy){
   if (modo === 'semana'){
     const e = sobreSemana(hoy), dia = DIAS[sb.dia]; over = e.queda < 0;
     const sub = over ? `Hasta el ${dia}, lo que gastes sale de otro sitio` : e.queda > 0 ? `Unos ${eur(e.porDia)} al día hasta el ${dia}` : `Sobre gastado. Recargas el ${dia}`;
-    cuerpo = `<div class="hsob"><div><div class="hsal" style="margin:0;text-align:left"><div class="k">${over ? 'Te has pasado esta semana' : e.aMitad ? 'Te queda en la tarjeta' : 'Te queda esta semana'}</div><div class="big" data-rd="hero">${eur(over ? -e.queda : e.queda)}</div><div class="sub">${sub}</div></div></div>${sobreSVG(e.disponible > 0 ? e.queda/e.disponible : 0)}</div>`;
+    cuerpo = `<div class="hsob"><div><div class="hsal" style="margin:0"><div class="k">${over ? 'Te has pasado esta semana' : e.aMitad ? 'Te queda en la tarjeta' : 'Te queda esta semana'}</div><div class="big" data-rd="hero">${eur(over ? -e.queda : e.queda)}</div><div class="sub">${sub}</div></div></div>${sobreSVG(e.disponible > 0 ? e.queda/e.disponible : 0)}</div>`;
   } else {
     const ym = ymOf(hoy), M = sobraMes(hoy); over = M.sobra < 0;
     cuerpo = `<div class="hsob solo"><div class="hsal"><div class="k">${over ? 'Este mes te faltarán' : `Te sobrará en ${mesNombre(ym)}`}</div><div class="big" data-rd="hero">${eur(Math.abs(M.sobra))}</div>
