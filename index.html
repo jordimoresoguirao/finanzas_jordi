@@ -723,7 +723,6 @@ body.locked{overflow:hidden}
 .rd-t{position:absolute;left:0;top:0;width:100%;display:grid;will-change:transform}.rd-t>rd-i{display:block;text-align:center}
 /* El sobre: los billetes que asoman son lo que te queda */
 .hsob{--sw:clamp(108px,32vw,130px);display:grid;grid-template-columns:minmax(0,1fr) auto;gap:10px;align-items:center;margin-top:14px;text-align:center;min-height:calc(var(--sw)*.886)}
-button.hsal{display:block;width:100%;padding:0;border:0;background:none;color:inherit;font-family:inherit}button.hsal>span{display:block}button.hsal .sub svg{display:inline-block;vertical-align:-2px;margin-left:3px}button.hsal:active{opacity:.7}
 .hsob.solo{grid-template-columns:minmax(0,1fr)}.hsob.solo .hsal{margin:0}.hsob.solo .big{font-size:clamp(38px,12.3vw,50px)}
 .hsob .big{font-size:clamp(33px,10.6vw,46px)}.hsob .k,.hsob .sub{font-size:13px}.sobre text{font-variant-numeric:tabular-nums}.hsob .sub{white-space:normal;text-wrap:balance}
 .sobre{width:var(--sw);height:auto;display:block;overflow:visible;filter:drop-shadow(0 10px 14px rgba(0,0,0,.28));-webkit-user-select:none;user-select:none}
@@ -1558,7 +1557,7 @@ function vHdrInicio(hoy){
   } else {
     const ym = ymOf(hoy), M = sobraMes(hoy); over = M.sobra < 0;
     const sub = M.pend <= 0 ? 'Ya has pagado todo lo de este mes' : M.sobre <= 0 ? 'Contando lo que falta por pagar' : M.sobre >= M.pend ? `Si gastas los ${eur(M.sobre, {dec:0})} que quedan del sobre` : 'Contando el sobre y lo que falta por pagar';
-    cuerpo = `<div class="hsob solo"><button class="hsal" data-act="cuenta-mes" aria-haspopup="dialog"><span class="k">${over ? 'Este mes te faltarán' : `Te sobrará en ${mesNombre(ym)}`}</span><span class="big" data-rd="hero">${eur(Math.abs(M.sobra))}</span><span class="sub">${sub}${ic('right', 13, 2.2)}</span></button></div>`;
+    cuerpo = `<div class="hsob solo"><div class="hsal"><div class="k">${over ? 'Este mes te faltarán' : `Te sobrará en ${mesNombre(ym)}`}</div><div class="big" data-rd="hero">${eur(Math.abs(M.sobra))}</div><div class="sub">${sub}</div></div></div>`;
   }
   const acc = `<div class="hacc">${haySobre ? `<button data-act="adelanto"><i>${ic('ffwd', 20, 1.9)}</i>Adelantar</button>` : ''}<button data-act="new-tras"><i>${ic('arrows', 21, 1.9)}</i>Traspaso</button><button data-act="stby"><i>${ic('ticket', 21, 1.9)}</i>STBY</button></div>`;
   return vHdr({title:`${saludo()}, ${esc(S.cfg.nombre)}`, sub:fechaLarga(hoy), greet:true, acts:btnOjo() + btnAjustes(), cls:over ? 'is-over' : '', body:seg + cuerpo + acc});
@@ -4037,7 +4036,6 @@ const ACT = {
   hero: b => { if ((S.hero || 'semana') === b.dataset.v) return; S.hero = b.dataset.v; render(); },
   cmp: () => { S.cmp = !S.cmp; render(); },
   'cmp-cat': b => sheetCmpCat(b.dataset.id),
-  'cuenta-mes': () => openSheet('De dónde sale', `<div class="form">${detalleMes(ymOf(hoyISO()), proyeccion(false).rows)}</div>`),
   'ana-mes': b => { S.anaMes = S.anaMes === b.dataset.ym ? null : b.dataset.ym; render(); },
   ana: b => { if ((S.ana || 'gastos') === b.dataset.v) return; S.ana = b.dataset.v; render(); },
   setmes: b => { S.mes = b.dataset.v === ymOf(hoyISO()) ? null : b.dataset.v; render(); },
