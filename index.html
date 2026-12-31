@@ -423,10 +423,7 @@ details[open].card>summary .chev{transform:rotate(90deg)}
 .legend{display:flex;gap:16px;font-size:11.5px;color:var(--ink-2)}
 .legend i{display:inline-block;width:12px;height:12px;border-radius:3px;margin-right:6px;vertical-align:-1px}
 .lg-real{background:var(--accent)} .lg-proj{background:var(--accent-soft);border:1.5px dashed var(--accent)}
-.split{display:grid;grid-template-columns:1fr 1fr;gap:12px;border-top:1px solid var(--line);padding-top:14px}
-.split p{font-size:11.5px;color:var(--ink-2)}
-.acu{display:grid;gap:9px;border-top:1px solid var(--line);padding-top:14px}.acu .split{border-top:0;padding-top:0}
-.split b{display:block;font-size:clamp(18px,5.4vw,21.5px);font-weight:800;font-variant-numeric:tabular-nums;letter-spacing:-.02em;color:var(--ink)}
+.acu{display:grid;gap:2px}.acu-f{display:grid;padding:0 1.18%;text-align:center;font-size:clamp(9.5px,2.95vw,12.5px);font-weight:600;font-variant-numeric:tabular-nums;color:var(--ink-2)}.acu-f span{padding:7px 0;white-space:nowrap;cursor:pointer}.acu-f .sel{color:var(--ink);font-weight:800}.acu-f .neg{color:var(--neg)}
 details.how{font-size:12px;color:var(--ink-2)}
 details.how summary{cursor:pointer;color:var(--accent);font-weight:700}
 details.how p{margin-top:8px}
@@ -2296,7 +2293,8 @@ function detalleMes(ym, rows){
 }
 function vFuturo(){
   const {rows, hist} = proyeccion(false), cur = rows[0].ym;
-  const bars = [...hist.map(h => ({ym:h.ym, v:h.neto, real:true})), ...rows.slice(0, 7).map((r,i) => ({ym:r.ym, v:r.neto, real:false, cur:i === 0}))];
+  /* Siempre 8 meses: hasta 3 cerrados, el que está en curso y los siguientes. Con más, los números no caben en el móvil */
+  const cer = hist.slice(-3), bars = [...cer.map(h => ({ym:h.ym, v:h.neto, real:true})), ...rows.slice(0, 8 - cer.length).map((r,i) => ({ym:r.ym, v:r.neto, real:false, cur:i === 0}))];
   /* Lo acumulado: la suma de las barras desde el primer mes de la app, también las que ya no caben en la gráfica */
   const ini = [primerMes(), bars[0].ym].filter(Boolean).sort()[0], acu = {}; let a = 0;
   for (let ym = ini; ym < bars[0].ym; ym = addMonths(ym, 1)) a = r2(a + realMes(ym).neto);
@@ -2305,7 +2303,7 @@ function vFuturo(){
   return `<section class="card"><div style="display:grid;gap:4px"><h2>Lo que te sobra cada mes</h2><p class="muted">Toca un mes para ver su cuenta.</p></div>
     <div class="legend"><span><i class="lg-real"></i>Mes cerrado</span><span><i class="lg-proj"></i>Previsto</span></div>
     ${chartSVG(bars, sel)}
-    <div class="acu"><h3 class="section-t">Acumulado desde ${ini.slice(0, 4) === cur.slice(0, 4) || ini >= addMonths(cur, -6) ? mesNombre(ini) : mesAnyo(ini)}</h3><div class="split">${(sel === ult ? [cur, ult] : [sel, ult]).map(ym => `<p>A final de ${mesNombre(ym)}<b class="${acu[ym] < 0 ? 'neg' : ''}">${eur(acu[ym], {dec:0})}</b></p>`).join('')}</div></div>
+    <div class="acu"><h3 class="section-t">Acumulado desde ${ini >= addMonths(cur, -6) ? mesNombre(ini) : mesAnyo(ini)}</h3><div class="acu-f" style="grid-template-columns:repeat(${bars.length},1fr)">${bars.map(b => `<span class="${b.ym === sel ? 'sel' : ''}${acu[b.ym] < 0 ? ' neg' : ''}" data-act="ana-mes" data-ym="${b.ym}"><i class="sr">${cap(mesNombre(b.ym))}: </i>${Math.abs(acu[b.ym]) < 1e4 ? eur(acu[b.ym], {dec:0}).replace(/\s*€/, '') : kfmt(acu[b.ym])}</span>`).join('')}</div></div>
     ${detalleMes(sel, rows)}${lejos.length ? `<div class="plm"><h3 class="section-t">Más adelante</h3>${filasPlan(lejos, true)}</div>` : ''}
     ${!S.recs.length ? `<p class="banner">Aún no tienes fijos. Añade la nómina y los gastos fijos para que la proyección tenga sentido.</p>` : ''}</section>`;
 }
