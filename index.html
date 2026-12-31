@@ -2297,7 +2297,7 @@ function detalleMes(ym, rows){
   const guarda = aho > 0 ? `<div><dt>Guardado en ${pos.length === 1 ? esc(pos[0].n) : 'ahorro e inversión'}</dt><dd>${eur(aho)}</dd></div>${libre >= 0 ? `<div><dt>${pas ? 'Te quedaron libres' : 'Te quedan libres'}</dt><dd>${eur(libre)}</dd></div>` : ''}` : '';
   const nota = sac.length ? `<p>Sacaste ${lst(sac.map(x => `${eur(-x.v)} de ${esc(x.n)}`))}.</p>` : '';
   const pls = ym >= cur ? S.plans.filter(p => planEnMes(p, ym)) : [];
-  const plan = (pls.length ? `<div class="plm"><h3 class="section-t">Planificado</h3>${filasPlan(pls)}</div>` : '') + (ym > cur ? `<button class="pla" data-act="new-plan" data-t="gasto" data-m="${ym}">+ ¿Ya sabes de un gasto en ${mesNombre(ym)}?</button>` : '');
+  const plan = (pls.length ? `<div class="plm"><h3 class="section-t">Planificado</h3>${filasPlan(pls)}</div>` : '') + (ym > cur ? `<button class="pla" data-act="new-plan" data-t="gasto" data-m="${ym}">+ ¿Ya sabes de un gasto o ingreso?</button>` : '');
   return `<div class="calc cuenta"><h3 class="section-t">${cap(mesNombre(ym))}, ${pas ? 'mes cerrado' : ym === cur ? 'en curso' : 'previsto'}</h3><dl>${fila(ym > cur ? 'Ingresos' : 'Ingresado', ing, dIng, nIng)}${fila(`Sacado de ${esc(R.sacadoDe.join(' y ') || 'tus ahorros')}`, R.deAhorro)}${fila('Fijos', -fij, dFij)}${fila('Apartado en huchas', -apa)}${fila('Gastos', -gas, dGas, nGas)}<div class="tot${falta ? ' neg' : ''}"><dt>${tot}</dt><dd>${eur(Math.abs(neto))}</dd></div>${guarda}</dl>${nota}${plan}</div>`;
 }
 function vFuturo(){
@@ -2848,11 +2848,11 @@ function sheetRec(rc, tipoIni){
 /* Planificado */
 function sheetPlan(p, tipoIni, mesIni){
   const edit = !!p, st = {tipo: p?.tipo || tipoIni || 'gasto'}, cur = ymOf(hoyISO()), nx = mesIni || addMonths(cur, 1);
-  openSheet(edit ? 'Editar planificado' : (st.tipo === 'gasto' ? 'Nuevo gasto planificado' : 'Nuevo ingreso planificado'), `<form id="fPlan" class="form" novalidate>
+  openSheet(edit ? 'Editar planificado' : 'Nuevo planificado', `<form id="fPlan" class="form" novalidate>
     ${segHTML(['gasto','ingreso'], st.tipo)}<p class="hint">Es solo una previsión, para ver cómo te deja ese mes.</p>
     ${edit ? `<button type="button" class="btn ghost" id="pYa">${ic('hecho', 18, 2.4)}${(Number(p.cuotas) || 1) > 1 ? (p.tipo === 'ingreso' ? 'Ya he cobrado un mes' : 'Ya he pagado una cuota') : p.tipo === 'ingreso' ? 'Ya lo he cobrado' : 'Ya está pagado'}</button>` : ''}
     <div class="fld"><label for="pDet">Detalle</label><input id="pDet" autocomplete="off" placeholder="Ej: Vacaciones de Navidad" value="${esc(p?.detalle || '')}"></div>
-    <div class="fld"><label for="pImp">Importe</label><div class="amount sm"><input id="pImp" inputmode="decimal" placeholder="0" value="${p ? fmtIn(p.importe) : ''}"><span>€</span></div><span class="note">Si es a plazos, pon lo que pagas cada mes.</span></div>
+    <div class="fld"><label for="pImp">Importe</label><div class="amount sm"><input id="pImp" inputmode="decimal" placeholder="0" value="${p ? fmtIn(p.importe) : ''}"><span>€</span></div><span class="note" id="pImpN"></span></div>
     <div class="grid2"><div class="fld"><label for="pMes">Mes</label><input id="pMes" type="month" value="${esc(p?.mes || nx)}" placeholder="${nx}"></div><div class="fld"><label for="pCuo">Cuotas o meses</label><input id="pCuo" type="number" inputmode="numeric" min="1" max="120" value="${p?.cuotas || 1}"></div></div>
     <div class="fld"><label for="pCat">Categoría</label><select id="pCat"></select></div>
     <div class="fld" id="pConW"><label for="pCon">Precio al contado <i>(opcional)</i></label><div class="amount sm"><input id="pCon" inputmode="decimal" placeholder="Para ver si te compensan los plazos" value="${p?.contado ? fmtIn(p.contado) : ''}"><span>€</span></div></div>
@@ -2863,7 +2863,7 @@ function sheetPlan(p, tipoIni, mesIni){
       if (st.tipo !== 'gasto' || !(imp > 0) || n < 2 || !isYM(mes)){ out.textContent = ''; return; }
       const vh = valorHoy({importe:imp, cuotas:n, mes}, ipcMes(), cur);
       out.textContent = `Con un IPC del ${fmtIn(ipcAnual())} %, las ${n} cuotas (${eur(imp*n, {dec:0})}) valen ${eur(vh, {dec:0})} en euros de hoy` + (con > 0 ? (vh < con ? `: un ${pct(1 - vh/con)} menos que al contado.` : ': más que al contado, mejor pagar de una vez.') : '.'); };
-    const sync = () => { root.querySelectorAll('.seg button').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.t === st.tipo))); q('#pCat').innerHTML = optsCats(st.tipo, p?.cat || (st.tipo === 'gasto' ? 'viajes' : 'extra')); q('#pConW').hidden = st.tipo !== 'gasto'; calc(); };
+    const sync = () => { root.querySelectorAll('.seg button').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.t === st.tipo))); q('#pCat').innerHTML = optsCats(st.tipo, p?.cat || (st.tipo === 'gasto' ? 'viajes' : 'extra')); q('#pConW').hidden = st.tipo !== 'gasto'; q('#pDet').placeholder = st.tipo === 'gasto' ? 'Ej: Vacaciones de Navidad' : 'Ej: Un bono'; q('#pImpN').textContent = st.tipo === 'gasto' ? 'Si es a plazos, pon lo que pagas cada mes.' : 'Si es en varios meses, pon lo que cobras cada mes.'; calc(); };
     q('.seg').addEventListener('click', e => { const b = e.target.closest('button'); if (b){ st.tipo = b.dataset.t; sync(); } });
     root.addEventListener('input', calc); sync();
     q('#fPlan').addEventListener('submit', async e => {
