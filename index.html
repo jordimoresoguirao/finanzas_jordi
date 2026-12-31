@@ -723,6 +723,7 @@ body.locked{overflow:hidden}
 .rd-t{position:absolute;left:0;top:0;width:100%;display:grid;will-change:transform}.rd-t>rd-i{display:block;text-align:center}
 /* El sobre: los billetes que asoman son lo que te queda */
 .hsob{--sw:clamp(108px,32vw,130px);display:grid;grid-template-columns:minmax(0,1fr) auto;gap:10px;align-items:center;margin-top:14px;text-align:center;min-height:calc(var(--sw)*.886)}
+button.hsal{display:block;width:100%;padding:0;border:0;background:none;color:inherit;font-family:inherit}button.hsal>span{display:block}button.hsal .sub svg{display:inline-block;vertical-align:-2px;margin-left:3px}button.hsal:active{opacity:.7}
 .hsob.solo{grid-template-columns:minmax(0,1fr)}.hsob.solo .hsal{margin:0}.hsob.solo .big{font-size:clamp(38px,12.3vw,50px)}
 .hsob .big{font-size:clamp(33px,10.6vw,46px)}.hsob .k,.hsob .sub{font-size:13px}.sobre text{font-variant-numeric:tabular-nums}.hsob .sub{white-space:normal;text-wrap:balance}
 .sobre{width:var(--sw);height:auto;display:block;overflow:visible;filter:drop-shadow(0 10px 14px rgba(0,0,0,.28));-webkit-user-select:none;user-select:none}
@@ -1556,8 +1557,8 @@ function vHdrInicio(hoy){
     cuerpo = `<div class="hsob"><div><div class="hsal" style="margin:0"><div class="k">${over ? 'Te has pasado esta semana' : e.aMitad ? 'Te queda en la tarjeta' : 'Te queda esta semana'}</div><div class="big" data-rd="hero">${eur(over ? -e.queda : e.queda)}</div><div class="sub">${sub}</div></div></div>${sobreSVG(e.disponible > 0 ? e.queda/e.disponible : 0)}</div>`;
   } else {
     const ym = ymOf(hoy), M = sobraMes(hoy); over = M.sobra < 0;
-    cuerpo = `<div class="hsob solo"><div class="hsal"><div class="k">${over ? 'Este mes te faltarán' : `Te sobrará en ${mesNombre(ym)}`}</div><div class="big" data-rd="hero">${eur(Math.abs(M.sobra))}</div>
-      <div class="sub">${M.pend <= 0 ? 'Ya has pagado todo lo de este mes' : M.sobre <= 0 ? 'Contando lo que falta por pagar' : M.sobre >= M.pend ? `Si gastas los ${eur(M.sobre, {dec:0})} que quedan del sobre` : 'Contando el sobre y lo que falta por pagar'}</div></div></div>`;
+    const sub = M.pend <= 0 ? 'Ya has pagado todo lo de este mes' : M.sobre <= 0 ? 'Contando lo que falta por pagar' : M.sobre >= M.pend ? `Si gastas los ${eur(M.sobre, {dec:0})} que quedan del sobre` : 'Contando el sobre y lo que falta por pagar';
+    cuerpo = `<div class="hsob solo"><button class="hsal" data-act="cuenta-mes" aria-haspopup="dialog"><span class="k">${over ? 'Este mes te faltarán' : `Te sobrará en ${mesNombre(ym)}`}</span><span class="big" data-rd="hero">${eur(Math.abs(M.sobra))}</span><span class="sub">${sub}${ic('right', 13, 2.2)}</span></button></div>`;
   }
   const acc = `<div class="hacc">${haySobre ? `<button data-act="adelanto"><i>${ic('ffwd', 20, 1.9)}</i>Adelantar</button>` : ''}<button data-act="new-tras"><i>${ic('arrows', 21, 1.9)}</i>Traspaso</button><button data-act="stby"><i>${ic('ticket', 21, 1.9)}</i>STBY</button></div>`;
   return vHdr({title:`${saludo()}, ${esc(S.cfg.nombre)}`, sub:fechaLarga(hoy), greet:true, acts:btnOjo() + btnAjustes(), cls:over ? 'is-over' : '', body:seg + cuerpo + acc});
@@ -1606,9 +1607,10 @@ function vPeriodo(hoy){
       ${diasHTML(D, hoy)}
       <div class="ppie"><div><span>Sobre</span><b>${eur(e.disponible)}</b></div><div><span>Gastado</span><b>${eur(e.gastado)}</b></div></div>${e.adelDe > 0 ? `<p class="pnota">Este sobre es de ${eur(e.disponible)} porque adelantaste ${eur(e.adelDe)} la semana pasada.</p>` : ''}${notas}${heroExtra(sb, e)}${tiqueHTML(D, hoy, true)}</section>`;
   }
-  const ym = ymOf(hoy), dRest = diasMes(ym) - Number(hoy.slice(8)), D = diasDatos(`${ym}-01`, diasMes(ym), () => true);
+  const ym = ymOf(hoy), dRest = diasMes(ym) - Number(hoy.slice(8)), M = sobraMes(hoy), D = diasDatos(`${ym}-01`, diasMes(ym), () => true);
   return `<section class="tkt" aria-label="Días de este mes"><div class="card-h"><h2>${cap(mesAnyo(ym))}</h2><span class="pquedan">${dRest === 0 ? 'Último día' : dRest === 1 ? 'Queda 1 día' : `Quedan ${dRest} días`}</span></div>
-    ${diasHTML(D, hoy)}${tiqueHTML(D, hoy, false)}</section>`;
+    ${diasHTML(D, hoy)}
+    <div class="ppie"><div><span>Ingresos</span><b class="p">${eur(r2(M.ing + M.pendIng), {signo:true})}</b></div><div><span>Gastado y apartado</span><b>${eur(r2(M.gas + M.huchas))}</b></div></div>${tiqueHTML(D, hoy, false)}</section>`;
 }
 /* El sobre: asoma un billete por cada quinta parte que te queda */
 const billetesDe = f => f <= 0 ? 0 : Math.max(1, Math.min(5, Math.round(f*5)));
@@ -2243,16 +2245,16 @@ function chartSVG(bars, sel){
   return s + '</svg>';
 }
 /* A qué cuentas de ahorro e inversión va el dinero de un mes: lo ya pasado y, en el mes en curso o los siguientes, los fijos que faltan */
-function destAhorro(ym){
+function destAhorro(ym, junto = true){
   const cm = ctasMap(), hoy = hoyISO(), cur = ymOf(hoy), d = {};
-  const add = (id, v) => { const n = ctaNombre(id); d[n] = r2((d[n] || 0) + v); };
+  const add = (id, v) => { const n = ctaNombre(id), k = junto || v > 0 ? n : '\0' + n; d[k] = r2((d[k] || 0) + v); };
   if (ym <= cur) for (const m of S.movs){ if (m.tipo !== 'traspaso' || mesDe(m) !== ym) continue; if (esAhorro(cm[m.hacia]) && !esAhorro(cm[m.desde])) add(m.hacia, m.importe); else if (esAhorro(cm[m.desde]) && !esAhorro(cm[m.hacia])) add(m.desde, -m.importe); }
   if (ym >= cur) for (const rc of S.recs){
     if (rc.tipo !== 'traspaso' || !recActiva(rc, ym) || (rc.omitidos||[]).includes(ym) || !esAhorro(cm[rc.hacia]) || esAhorro(cm[rc.desde])) continue;
     if (ym === cur && (fechaPago(ym, rc.dia) <= hoy || S.movs.some(m => m.id === `r-${rc.id}-${ym}`))) continue;
     add(rc.hacia, rc.importe);
   }
-  return Object.entries(d).filter(([, v]) => Math.abs(v) >= 0.01).map(([n, v]) => ({n, v})).sort((a, b) => Math.abs(b.v) - Math.abs(a.v));
+  return Object.entries(d).filter(([, v]) => Math.abs(v) >= 0.01).map(([k, v]) => ({n:k.replace('\0', ''), v})).sort((a, b) => Math.abs(b.v) - Math.abs(a.v));
 }
 /* El detalle de una barra: mes cerrado (lo que pasó), en curso (lo que llevas y lo que falta) o previsto */
 function detalleMes(ym, rows){
@@ -2279,7 +2281,7 @@ function detalleMes(ym, rows){
     dl = `<div><dt>${ingK}</dt><dd>${eur(r.ing)}</dd></div>` + stby(RF) + (r.plIng ? fila('Ingresos planificados', r.plIng) : '') + fila('Fijos, préstamo y huchas', -(r.gas - r.sobre))
        + (r.sobre ? `<div><dt>Sobre<small>${n} ${diaPl(S.cfg.sobre.dia)}</small></dt><dd>${eur(-r.sobre)}</dd></div>` : '') + (r.plGas ? fila('Gastos planificados', -r.plGas) : '');
   }
-  const dest = destAhorro(ym), pos = dest.filter(x => x.v > 0), tot = r2(pos.reduce((a, x) => a + x.v, 0)), sac = dest.filter(x => x.v < 0);
+  const dest = destAhorro(ym, false), pos = dest.filter(x => x.v > 0), tot = r2(pos.reduce((a, x) => a + x.v, 0)), sac = dest.filter(x => x.v < 0);
   const lista = xs => xs.map((x, i) => `${i && i === xs.length - 1 ? ' y ' : i ? ', ' : ''}${eur(Math.abs(x.v))} ${x.v > 0 ? 'a' : 'de'} ${esc(x.n)}`).join('');
   const nota = (pos.length ? `<p>${total[1] < 0 ? 'Además' : 'De eso'}, ${pos.length === 1 ? `${eur(tot)} ${verbo} a ${esc(pos[0].n)}` : `${eur(tot)} ${verbo} a ahorro: ${lista(pos)}`}.</p>` : '')
              + (sac.length ? `<p>Sacaste ${lista(sac)}.</p>` : '');
@@ -4035,6 +4037,7 @@ const ACT = {
   hero: b => { if ((S.hero || 'semana') === b.dataset.v) return; S.hero = b.dataset.v; render(); },
   cmp: () => { S.cmp = !S.cmp; render(); },
   'cmp-cat': b => sheetCmpCat(b.dataset.id),
+  'cuenta-mes': () => openSheet('De dónde sale', `<div class="form">${detalleMes(ymOf(hoyISO()), proyeccion(false).rows)}</div>`),
   'ana-mes': b => { S.anaMes = S.anaMes === b.dataset.ym ? null : b.dataset.ym; render(); },
   ana: b => { if ((S.ana || 'gastos') === b.dataset.v) return; S.ana = b.dataset.v; render(); },
   setmes: b => { S.mes = b.dataset.v === ymOf(hoyISO()) ? null : b.dataset.v; render(); },
