@@ -425,6 +425,7 @@ details[open].card>summary .chev{transform:rotate(90deg)}
 .lg-real{background:var(--accent)} .lg-proj{background:var(--accent-soft);border:1.5px dashed var(--accent)}
 .split{display:grid;grid-template-columns:1fr 1fr;gap:12px;border-top:1px solid var(--line);padding-top:14px}
 .split p{font-size:11.5px;color:var(--ink-2)}
+.acu{display:grid;gap:9px;border-top:1px solid var(--line);padding-top:14px}.acu .split{border-top:0;padding-top:0}
 .split b{display:block;font-size:clamp(18px,5.4vw,21.5px);font-weight:800;font-variant-numeric:tabular-nums;letter-spacing:-.02em;color:var(--ink)}
 details.how{font-size:12px;color:var(--ink-2)}
 details.how summary{cursor:pointer;color:var(--accent);font-weight:700}
@@ -2296,12 +2297,15 @@ function detalleMes(ym, rows){
 function vFuturo(){
   const {rows, hist} = proyeccion(false), cur = rows[0].ym;
   const bars = [...hist.map(h => ({ym:h.ym, v:h.neto, real:true})), ...rows.slice(0, 7).map((r,i) => ({ym:r.ym, v:r.neto, real:false, cur:i === 0}))];
-  const sumHist = r2(hist.reduce((a,h) => a + h.neto, 0)), next6 = r2(rows.slice(1, 7).reduce((a,r) => a + r.neto, 0));
+  /* Lo acumulado: la suma de las barras desde el primer mes de la app, también las que ya no caben en la gráfica */
+  const ini = [primerMes(), bars[0].ym].filter(Boolean).sort()[0], acu = {}; let a = 0;
+  for (let ym = ini; ym < bars[0].ym; ym = addMonths(ym, 1)) a = r2(a + realMes(ym).neto);
+  for (const b of bars) acu[b.ym] = a = r2(a + b.v);
   const sel = bars.some(x => x.ym === S.anaMes) ? S.anaMes : cur, ult = bars[bars.length - 1].ym, lejos = S.plans.filter(p => p.mes > ult);
   return `<section class="card"><div style="display:grid;gap:4px"><h2>Lo que te sobra cada mes</h2><p class="muted">Toca un mes para ver su cuenta.</p></div>
     <div class="legend"><span><i class="lg-real"></i>Mes cerrado</span><span><i class="lg-proj"></i>Previsto</span></div>
     ${chartSVG(bars, sel)}
-    <div class="split"><p>${hist.length ? (hist.length === 1 ? `Sobró en ${mesNombre(hist[0].ym)}` : `Sobró ${MESES_C[Number(hist[0].ym.slice(5))-1]}–${MESES_C[Number(hist[hist.length-1].ym.slice(5))-1]}`) : `Previsto en ${mesNombre(cur)}`}<b class="${(hist.length ? sumHist : rows[0].neto) < 0 ? 'neg' : ''}">${eur(hist.length ? sumHist : rows[0].neto, {dec:0})}</b></p><p>Próximos 6 meses<b class="${next6 < 0 ? 'neg' : ''}">${eur(next6, {dec:0})}</b></p></div>
+    <div class="acu"><h3 class="section-t">Acumulado desde ${ini.slice(0, 4) === cur.slice(0, 4) || ini >= addMonths(cur, -6) ? mesNombre(ini) : mesAnyo(ini)}</h3><div class="split">${(sel === ult ? [cur, ult] : [sel, ult]).map(ym => `<p>A final de ${mesNombre(ym)}<b class="${acu[ym] < 0 ? 'neg' : ''}">${eur(acu[ym], {dec:0})}</b></p>`).join('')}</div></div>
     ${detalleMes(sel, rows)}${lejos.length ? `<div class="plm"><h3 class="section-t">Más adelante</h3>${filasPlan(lejos, true)}</div>` : ''}
     ${!S.recs.length ? `<p class="banner">Aún no tienes fijos. Añade la nómina y los gastos fijos para que la proyección tenga sentido.</p>` : ''}</section>`;
 }
