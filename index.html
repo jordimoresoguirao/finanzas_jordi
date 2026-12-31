@@ -2273,7 +2273,7 @@ function detalleMes(ym, rows){
     ing = R.ing + R.hStby + M.pendIng; fij = R.fijos + M.pendFijos; apa = R.huchas + R.hStby + M.pendHuchas; gas = R.gas - R.fijos + M.sobre + M.plan; neto = M.sobra;
     sIng = lst([nom, R.hStby && 'STBY', otros && 'otros'].filter(Boolean)) + (M.pendIng ? `${R.ing ? '. ' : ''}Faltan ${e0(M.pendIng)} por cobrar` : '');
     sFij = M.pendFijos ? `Faltan ${e0(M.pendFijos)} por pagar` : '';
-    sGas = lst([M.sobre > 0 && `Con los ${e0(M.sobre)} que quedan del sobre`, M.plan && `${e0(M.plan)} planificados`].filter(Boolean));
+    const ya = r2(R.gas - R.fijos); if (M.sobre > 0 || M.plan) sGas = lst([ya > 0 && `${e0(ya)} gastados`, M.sobre > 0 && `${e0(M.sobre)} por gastar`, M.plan && `${e0(M.plan)} planificados`].filter(Boolean));
   }
   const fila = (k, v, sub = '') => Math.abs(r2(v)) < .01 ? '' : `<div><dt>${k}${sub ? `<small>${sub}</small>` : ''}</dt><dd${v > 0 ? ' class="p"' : ''}>${eur(r2(v), {signo:v > 0})}</dd></div>`;
   const falta = neto < 0, pas = ym < cur, tot = pas ? (falta ? 'Te faltaron' : 'Te sobraron') : falta ? 'Te faltarán' : 'Te sobrarán';
