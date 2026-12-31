@@ -730,7 +730,6 @@ body.locked{overflow:hidden}
 /* El tique: los días arriba y, debajo del corte, lo que gastaste el día que elijas */
 .tkt{position:relative;background:var(--surface);border-radius:24px 24px 0 0;padding:18px 18px 28px;display:grid;gap:12px;min-width:0;
   --z:conic-gradient(from -45deg at 50% 100%,#0000,#000 1deg 89deg,#0000 90deg) 50% 100%/14px 7px repeat-x,linear-gradient(#000 0 0) 0 0/100% calc(100% - 7px) no-repeat;-webkit-mask:var(--z);mask:var(--z)}
-.pcta{display:grid;gap:9px}.pcta>div{display:flex;justify-content:space-between;align-items:baseline;gap:14px;font-size:14.5px}.pcta span{color:var(--ink-3);min-width:0}.pcta b{flex:none;font-weight:700;font-variant-numeric:tabular-nums}.pcta b.p{color:var(--pos)}
 .tkt h2{font-size:16.5px;font-weight:800;letter-spacing:-.01em;line-height:1.3}
 .corte{height:0;border-top:2px dashed var(--line);margin:2px -18px 0;position:relative}
 .corte::before,.corte::after{content:"";position:absolute;top:-9px;width:16px;height:16px;border-radius:50%;background:var(--bg)}.corte::before{left:-8px}.corte::after{right:-8px}
@@ -1607,13 +1606,9 @@ function vPeriodo(hoy){
       ${diasHTML(D, hoy)}
       <div class="ppie"><div><span>Sobre</span><b>${eur(e.disponible)}</b></div><div><span>Gastado</span><b>${eur(e.gastado)}</b></div></div>${e.adelDe > 0 ? `<p class="pnota">Este sobre es de ${eur(e.disponible)} porque adelantaste ${eur(e.adelDe)} la semana pasada.</p>` : ''}${notas}${heroExtra(sb, e)}${tiqueHTML(D, hoy, true)}</section>`;
   }
-  const ym = ymOf(hoy), dRest = diasMes(ym) - Number(hoy.slice(8)), M = sobraMes(hoy), D = diasDatos(`${ym}-01`, diasMes(ym), () => true);
-  /* La cuenta de la cifra de arriba, línea a línea: sumadas dan justo lo que te sobrará o te faltará */
-  const cta = [['Ingresos', r2(M.ing + M.pendIng)], [`Sacado de ${M.usadoDe || 'tus ahorros'}`, M.deAhorro], ['Gastado y apartado', -r2(M.gas + M.huchas)], ['Falta por pagar', -r2(M.pend - M.sobre)], ['Sobre por gastar', -M.sobre]]
-    .filter(([, v], i) => !i || Math.abs(v) >= .005).map(([k, v]) => `<div><span>${esc(k)}</span><b class="${v > 0 ? 'p' : ''}">${eur(v, {signo:v > 0})}</b></div>`).join('');
+  const ym = ymOf(hoy), dRest = diasMes(ym) - Number(hoy.slice(8)), D = diasDatos(`${ym}-01`, diasMes(ym), () => true);
   return `<section class="tkt" aria-label="Días de este mes"><div class="card-h"><h2>${cap(mesAnyo(ym))}</h2><span class="pquedan">${dRest === 0 ? 'Último día' : dRest === 1 ? 'Queda 1 día' : `Quedan ${dRest} días`}</span></div>
-    ${diasHTML(D, hoy)}
-    <div class="pcta">${cta}</div>${tiqueHTML(D, hoy, false)}</section>`;
+    ${diasHTML(D, hoy)}${tiqueHTML(D, hoy, false)}</section>`;
 }
 /* El sobre: asoma un billete por cada quinta parte que te queda */
 const billetesDe = f => f <= 0 ? 0 : Math.max(1, Math.min(5, Math.round(f*5)));
