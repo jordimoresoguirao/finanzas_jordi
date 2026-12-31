@@ -503,7 +503,7 @@ a.btn{text-decoration:none;color:inherit}
 .cuenta{font-size:14px;gap:12px}.cuenta dl{gap:11px}.cuenta dd{font-weight:700}.cuenta dd.p{color:var(--pos)}.cuenta .tot dd{font-weight:800}.cuenta .tot.neg dd{color:var(--neg)}
 .calc dl div{display:flex;justify-content:space-between;gap:10px}
 .calc dt{color:var(--ink-2)}
-.plm{display:grid;gap:9px;border-top:1px solid var(--line);padding-top:12px}.card>.plm{border-top:0;padding-top:0}.plr{display:flex;justify-content:space-between;align-items:baseline;gap:12px;width:100%;min-height:32px;padding:0;border:0;background:none;color:var(--ink-2);font:inherit;text-align:left}.plr b{font-weight:700;color:var(--ink);font-variant-numeric:tabular-nums;white-space:nowrap}.plr b.p{color:var(--pos)}.plr small{display:block;font-size:12px;color:var(--ink-3)}
+.plm{display:grid;gap:9px;border-top:1px solid var(--line);padding-top:12px}.card>.plm{border-top:0;padding-top:0}.plr{display:flex;justify-content:space-between;align-items:baseline;gap:12px;width:100%;min-height:32px;padding:0;border:0;background:none;color:var(--ink-2);font:inherit;text-align:left}.plr>span{flex:1}.plr .chev{font-style:normal;font-size:18px;line-height:1;margin-left:-4px}.plr b{font-weight:700;color:var(--ink);font-variant-numeric:tabular-nums;white-space:nowrap}.plr b.p{color:var(--pos)}.plr small{display:block;font-size:12px;color:var(--ink-3)}
 .pla{justify-self:start;min-height:36px;padding:0;border:0;background:none;color:var(--accent);font:600 13.5px var(--f-body);text-align:left}
 /* La «i» y su bocadillo: el detalle solo sale si lo tocas */
 .cuenta dl>div{position:relative}
@@ -2266,7 +2266,9 @@ const cierraBoc = () => { for (const d of document.querySelectorAll('.boc:not([h
 document.addEventListener('pointerdown', e => { if (!e.target.closest('.inf')) cierraBoc(); });   /* tocar en cualquier sitio lo cierra; el «click» del iPhone no llega si tocas donde no hay botón */
 document.addEventListener('keydown', e => { if (e.key === 'Escape') cierraBoc(); });
 /* Lo que ya sabes que viene (un viaje, una compra a plazos, un bono…): sale en su mes y se toca para cambiarlo */
-const filasPlan = (ps, conMes) => ps.map(p => `<button class="plr" data-act="edit-plan" data-id="${esc(p.id)}"><span>${esc(p.detalle)}${conMes ? `<small>${cap(mesAnyo(p.mes))}</small>` : p.cuotas > 1 ? `<small>${p.cuotas} cuotas, hasta ${mesAnyo(addMonths(p.mes, p.cuotas - 1))}</small>` : ''}</span><b class="${p.tipo === 'ingreso' ? 'p' : ''}">${eur(p.tipo === 'ingreso' ? p.importe : -p.importe, {signo:p.tipo === 'ingreso'})}</b></button>`).join('');
+const filasPlan = (ps, conMes) => ps.map(p => `<button class="plr" data-act="edit-plan" data-id="${esc(p.id)}"><span>${esc(p.detalle)}${conMes ? `<small>${cap(mesAnyo(p.mes))}</small>` : p.cuotas > 1 ? `<small>${p.cuotas} cuotas, hasta ${mesAnyo(addMonths(p.mes, p.cuotas - 1))}</small>` : ''}</span><b class="${p.tipo === 'ingreso' ? 'p' : ''}">${eur(p.tipo === 'ingreso' ? p.importe : -p.importe, {signo:p.tipo === 'ingreso'})}</b><i class="chev" aria-hidden="true">›</i></button>`).join('');
+/* Al pagarlo (o cobrarlo) se quita de lo planificado; si es a plazos, solo las cuotas hasta la de este mes */
+const trasPagar = p => { const n = Math.max(monthsBetween(p.mes, ymOf(hoyISO())), 0) + 1, quedan = (Number(p.cuotas) || 1) - n; return quedan > 0 ? {...strip(p), mes:addMonths(p.mes, n), cuotas:quedan, contado:0} : null; };
 function detalleMes(ym, rows){
   const hoy = hoyISO(), cur = rows[0].ym, R = realMes(ym);
   const lst = xs => xs.map((x, i) => `${i && i === xs.length - 1 ? ' y ' : i ? ', ' : ''}${x}`).join('');
@@ -2778,8 +2780,8 @@ function sheetMov(m, pre = {}){
       const blob = tk.blob, form = q('#fMov'), bt = q('#mGuardar');
       /* Se guarda ya; la pantalla de detrás espera a que baje la ventana, para que se vea cómo cambia */
       st.ya = true; S.pausa = true; S.gasto = !edit && doc.tipo === 'gasto' && doc.cuenta === cfg.sobre?.cuenta; if (!edit) S.dia = S.cal = fecha === hoyISO() ? null : fecha;
-      const ok = await guardar(async () => { if (nuevoTk) await fotosDB.set(nuevoTk, blob); await store.set('mov', id, doc); if (m?.revisar && m.wallet?.tarjeta && doc.tipo === 'gasto') await aprenderTarjeta(m.wallet.tarjeta, doc.cuenta, id); if (nuevoTk) encolarTicket(nuevoTk, 'subir'); if (viejo && viejo !== doc.ticket) borrarTicketLuego(viejo); },
-        edit ? 'Cambios guardados' : `Anotado: ${eur(val)}${doc.cat ? ` en ${catNombre(doc.cat)}` : ''}${nuevoTk ? ', con su ticket' : ''}`, edit ? null : () => guardar(async () => { await store.del('mov', id); if (nuevoTk) borrarTicketLuego(nuevoTk); }, 'Deshecho'));
+      const ok = await guardar(async () => { if (nuevoTk) await fotosDB.set(nuevoTk, blob); await store.set('mov', id, doc); if (pre.plan){ const q2 = trasPagar(pre.plan); if (q2) await store.set('plan', pre.plan.id, q2); else await store.del('plan', pre.plan.id); } if (m?.revisar && m.wallet?.tarjeta && doc.tipo === 'gasto') await aprenderTarjeta(m.wallet.tarjeta, doc.cuenta, id); if (nuevoTk) encolarTicket(nuevoTk, 'subir'); if (viejo && viejo !== doc.ticket) borrarTicketLuego(viejo); },
+        edit ? 'Cambios guardados' : `Anotado: ${eur(val)}${doc.cat ? ` en ${catNombre(doc.cat)}` : ''}${nuevoTk ? ', con su ticket' : ''}`, edit ? null : () => guardar(async () => { await store.del('mov', id); if (pre.plan) await store.set('plan', pre.plan.id, strip(pre.plan)); if (nuevoTk) borrarTicketLuego(nuevoTk); }, 'Deshecho'));
       if (ok && form.isConnected){ tkUrl(null); document.activeElement?.blur?.(); bt.classList.add('ok'); bt.innerHTML = `${ic('hecho', 24, 2.8)}<span class="sr">Guardado</span>`; if (!quieto()) bt.animate([{transform:'scale(.96)'}, {transform:'scale(1.02)'}, {transform:'none'}], {duration:300}); await new Promise(r => setTimeout(r, quieto() ? 150 : 380)); if (form.isConnected) await bajarHoja(); }
       S.pausa = false; schedule(); if (!ok){ st.ya = false; pintaImp(); }
       if (ok && repite){ await guardar(() => store.set('rec', uid('r'), {tipo:doc.tipo, detalle:doc.detalle || (doc.cat ? catNombre(doc.cat) : 'Traspaso'), importe:doc.importe, cat:doc.cat, cuenta:doc.cuenta, desde:doc.desde, hacia:doc.hacia, dia:Number(fecha.slice(8)), inicio:addMonths(ymOf(fecha), 1), activo:true, omitidos:[], creado:new Date().toISOString()}), 'Anotado y guardado como fijo mensual'); }
@@ -2847,7 +2849,8 @@ function sheetRec(rc, tipoIni){
 function sheetPlan(p, tipoIni, mesIni){
   const edit = !!p, st = {tipo: p?.tipo || tipoIni || 'gasto'}, cur = ymOf(hoyISO()), nx = mesIni || addMonths(cur, 1);
   openSheet(edit ? 'Editar planificado' : (st.tipo === 'gasto' ? 'Nuevo gasto planificado' : 'Nuevo ingreso planificado'), `<form id="fPlan" class="form" novalidate>
-    ${segHTML(['gasto','ingreso'], st.tipo)}<p class="hint">Se suma a la proyección en el mes que elijas. No se anota como movimiento.</p>
+    ${segHTML(['gasto','ingreso'], st.tipo)}<p class="hint">Es solo una previsión, para ver cómo te deja ese mes.</p>
+    ${edit ? `<button type="button" class="btn ghost" id="pYa">${ic('hecho', 18, 2.4)}${(Number(p.cuotas) || 1) > 1 ? (p.tipo === 'ingreso' ? 'Ya he cobrado un mes' : 'Ya he pagado una cuota') : p.tipo === 'ingreso' ? 'Ya lo he cobrado' : 'Ya está pagado'}</button>` : ''}
     <div class="fld"><label for="pDet">Detalle</label><input id="pDet" autocomplete="off" placeholder="Ej: Vacaciones de Navidad" value="${esc(p?.detalle || '')}"></div>
     <div class="fld"><label for="pImp">Importe</label><div class="amount sm"><input id="pImp" inputmode="decimal" placeholder="0" value="${p ? fmtIn(p.importe) : ''}"><span>€</span></div><span class="note">Si es a plazos, pon lo que pagas cada mes.</span></div>
     <div class="grid2"><div class="fld"><label for="pMes">Mes</label><input id="pMes" type="month" value="${esc(p?.mes || nx)}" placeholder="${nx}"></div><div class="fld"><label for="pCuo">Cuotas o meses</label><input id="pCuo" type="number" inputmode="numeric" min="1" max="120" value="${p?.cuotas || 1}"></div></div>
@@ -2868,8 +2871,9 @@ function sheetPlan(p, tipoIni, mesIni){
       if (!det){ err.textContent = 'Ponle un nombre.'; return; } if (!(imp > 0)){ err.textContent = 'Escribe el importe.'; return; } if (!isYM(mes)){ err.textContent = 'Escribe el mes como 2026-12.'; return; } if (n < 1 || n > 120){ err.textContent = 'Entre 1 y 120 cuotas.'; return; }
       const con = parseImporte(q('#pCon').value);
       const doc = {tipo:st.tipo, detalle:det, importe:r2(imp), mes, cuotas:n, cat:q('#pCat').value || null, contado: st.tipo === 'gasto' && con > 0 ? r2(con) : 0, creado:p?.creado || new Date().toISOString()};
-      closeSheet(); guardar(() => store.set('plan', p?.id || uid('p'), doc), edit ? 'Planificado guardado' : 'Añadido a la proyección');
+      closeSheet(); guardar(() => store.set('plan', p?.id || uid('p'), doc), edit ? 'Planificado guardado' : 'Planificado añadido');
     });
+    q('#pYa')?.addEventListener('click', () => { closeSheet(); sheetMov(null, {tipo:p.tipo, cat:p.cat, importe:p.importe, detalle:p.detalle, plan:p, nota:'Al guardarlo se quita de lo planificado'}); });
     const del = q('#pDel'); if (del) armar(del, 'Toca otra vez para eliminar', () => { closeSheet(); const copia = strip(p); guardar(() => store.del('plan', p.id), 'Planificado eliminado', () => guardar(() => store.set('plan', p.id, copia), 'Recuperado')); });
   });
 }
