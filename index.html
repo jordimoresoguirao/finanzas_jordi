@@ -2277,15 +2277,15 @@ function detalleMes(ym, rows){
   if (ym > cur){
     const r = rows.find(x => x.ym === ym), n = recargasEnMes(ym, Number(S.cfg.sobre.dia) || 0);
     ing = r.ing + (r.stby || 0) + r.plIng; apa = r.apar; fij = r.gas - r.sobre - r.apar; gas = r.sobre + r.plGas; neto = r.neto;
-    dIng = [[nom || 'Nómina prevista', r.ing], ['STBY', r.stby], ['Planificados', r.plIng]];
+    dIng = [[nom || 'Nómina prevista', r.ing], ['STBY', r.stby], ['Planificado', r.plIng]];
     if (!nom){ const rc = S.recs.find(x => x.tipo === 'ingreso' && x.cat === 'nomina' && x.variable && x.activo !== false), e = rc && estNomina(rc); if (e) nIng = !e.n ? 'La nómina es tu estimación.' : e.n === 1 ? 'La nómina es la última que cobraste.' : `La nómina es la media de las últimas ${e.n}.`; }
-    dGas = [[`El sobre, ${n} ${diaPl(S.cfg.sobre.dia)}`, r.sobre], ['Planificados', r.plGas]];
+    dGas = [[`El sobre, ${n} ${diaPl(S.cfg.sobre.dia)}`, r.sobre], ['Planificado', r.plGas]];
   } else {
     const M = ym === cur ? sobraMes(hoy) : {pendIng:0, pendFijos:0, pendHuchas:0, sobre:0, plan:0, sobra:R.neto}, otros = r2(R.ing - R.nom);
     ing = R.ing + R.hStby + M.pendIng; fij = R.fijos + M.pendFijos; apa = R.huchas + R.hStby + M.pendHuchas; gas = R.gas - R.fijos + M.sobre + M.plan; neto = M.sobra;
     dIng = [[nom, R.nom], ['STBY', R.hStby], ['Otros', otros], ['Falta por cobrar', M.pendIng]];
     if (M.pendFijos) dFij = [['Ya pagado', R.fijos], ['Falta por pagar', M.pendFijos]];
-    dGas = M.sobre > 0 || M.plan ? [['Ya gastado', R.gas - R.fijos], ['Queda en el sobre', M.sobre], ['Planificados', M.plan]] : [];
+    dGas = M.sobre > 0 || M.plan ? [['Ya gastado', R.gas - R.fijos], ['Queda en el sobre', M.sobre], ['Planificado', M.plan]] : [];
     nGas = M.sobre > 0 ? 'Contando con que gastes lo que queda en el sobre.' : dGas.length ? '' : 'Todo lo que no es un fijo: compras, salidas, ropa…';
   }
   const fila = (k, v, d = [], n = '') => { if (Math.abs(r2(v)) < .01) return ''; const l = d.filter(([, x]) => Math.abs(r2(x || 0)) >= .01);
@@ -2297,7 +2297,7 @@ function detalleMes(ym, rows){
   const guarda = aho > 0 ? `<div><dt>Guardado en ${pos.length === 1 ? esc(pos[0].n) : 'ahorro e inversión'}</dt><dd>${eur(aho)}</dd></div>${libre >= 0 ? `<div><dt>${pas ? 'Te quedaron libres' : 'Te quedan libres'}</dt><dd>${eur(libre)}</dd></div>` : ''}` : '';
   const nota = sac.length ? `<p>Sacaste ${lst(sac.map(x => `${eur(-x.v)} de ${esc(x.n)}`))}.</p>` : '';
   const pls = ym >= cur ? S.plans.filter(p => planEnMes(p, ym)) : [];
-  const plan = (pls.length ? `<div class="plm"><h3 class="section-t">Planificado, ya contado arriba</h3>${filasPlan(pls)}</div>` : '') + (ym > cur ? `<button class="pla" data-act="new-plan" data-t="gasto" data-m="${ym}">+ ¿Ya sabes de un gasto en ${mesNombre(ym)}?</button>` : '');
+  const plan = (pls.length ? `<div class="plm"><h3 class="section-t">Planificado</h3>${filasPlan(pls)}</div>` : '') + (ym > cur ? `<button class="pla" data-act="new-plan" data-t="gasto" data-m="${ym}">+ ¿Ya sabes de un gasto en ${mesNombre(ym)}?</button>` : '');
   return `<div class="calc cuenta"><h3 class="section-t">${cap(mesNombre(ym))}, ${pas ? 'mes cerrado' : ym === cur ? 'en curso' : 'previsto'}</h3><dl>${fila(ym > cur ? 'Ingresos' : 'Ingresado', ing, dIng, nIng)}${fila(`Sacado de ${esc(R.sacadoDe.join(' y ') || 'tus ahorros')}`, R.deAhorro)}${fila('Fijos', -fij, dFij)}${fila('Apartado en huchas', -apa)}${fila('Gastos', -gas, dGas, nGas)}<div class="tot${falta ? ' neg' : ''}"><dt>${tot}</dt><dd>${eur(Math.abs(neto))}</dd></div>${guarda}</dl>${nota}${plan}</div>`;
 }
 function vFuturo(){
