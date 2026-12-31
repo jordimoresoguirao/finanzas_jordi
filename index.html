@@ -517,6 +517,15 @@ a.btn{text-decoration:none;color:inherit}
 .cuenta{font-size:14px;gap:12px}.cuenta dl{gap:11px}.cuenta dd{font-weight:700}.cuenta dd.p{color:var(--pos)}.cuenta .tot dd{font-weight:800}.cuenta .tot.neg dd{color:var(--neg)}
 .calc dl div{display:flex;justify-content:space-between;gap:10px}
 .calc dt{color:var(--ink-2)}
+/* La «i» y su bocadillo: el detalle solo sale si lo tocas */
+.cuenta dl>div{position:relative}
+.inf{position:relative;display:inline-grid;place-items:center;width:17px;height:17px;margin-left:7px;padding:0;border:1.4px solid currentColor;border-radius:50%;background:none;color:var(--ink-3);font:800 10.5px/1 var(--f-body);vertical-align:1px}
+.inf::after{content:"";position:absolute;inset:-13px}.inf[aria-expanded=true]{color:var(--accent)}
+.boc{position:absolute;z-index:6;left:-6px;bottom:calc(100% + 9px);width:max-content;max-width:min(270px,calc(100% + 12px));display:grid;gap:6px;padding:11px 14px;border-radius:14px;background:var(--ink);color:var(--surface);font-size:13px;line-height:1.35;box-shadow:0 10px 28px rgba(0,0,0,.22);transform-origin:var(--x,40px) 100%;animation:boc .2s cubic-bezier(.3,1.4,.5,1)}
+.boc[hidden]{display:none}.boc::after{content:"";position:absolute;left:calc(var(--x,40px) - 6px);top:calc(100% - 6px);width:12px;height:12px;border-radius:0 0 3px 0;background:inherit;transform:rotate(45deg)}
+.boc .bl{display:flex;justify-content:space-between;gap:20px}.boc b{font-weight:700;font-variant-numeric:tabular-nums;white-space:nowrap}.boc .bn{opacity:.78;font-size:12.5px}
+@keyframes boc{from{opacity:0;transform:scale(.86)}}
+@media (prefers-reduced-motion:reduce){.boc{animation:none}}
 .hlist{display:grid}.hrow{display:flex;align-items:center;gap:10px;padding:9px 0;border-bottom:1px solid var(--line)}.hrow:last-child{border-bottom:0}
 .hrow .lrow-s b{font-weight:700}.hrow .lrow-s b.pos{color:var(--pos)}.hrow .lrow-s b.neg{color:var(--neg)}
 .hrow .x{margin-left:8px;min-width:28px;height:28px;border-radius:999px;color:var(--ink-3);font-size:15px;padding:0 6px}
@@ -2258,30 +2267,36 @@ function destAhorro(ym, junto = true){
 }
 /* La cuenta de un mes, siempre en el mismo orden: lo que entra, los fijos, lo que apartas y los gastos. Cada línea es la del mes entero:
    en el mes en curso ya lleva dentro lo que falta por cobrar, pagar o gastar del sobre. Sumadas dan lo que te sobra o te falta */
+const cierraBoc = () => { for (const d of document.querySelectorAll('.boc:not([hidden])')){ d.hidden = true; d.closest('div').querySelector('.inf')?.setAttribute('aria-expanded', 'false'); } };
+document.addEventListener('pointerdown', e => { if (!e.target.closest('.inf')) cierraBoc(); });   /* tocar en cualquier sitio lo cierra; el «click» del iPhone no llega si tocas donde no hay botón */
+document.addEventListener('keydown', e => { if (e.key === 'Escape') cierraBoc(); });
 function detalleMes(ym, rows){
-  const hoy = hoyISO(), cur = rows[0].ym, R = realMes(ym), e0 = v => eur(v, {dec:0});
+  const hoy = hoyISO(), cur = rows[0].ym, R = realMes(ym);
   const lst = xs => xs.map((x, i) => `${i && i === xs.length - 1 ? ' y ' : i ? ', ' : ''}${x}`).join('');
   const nom = R.nom ? `Nómina del ${lst(R.nomF.map(fechaDM))}` : '';
-  let ing, fij, apa, gas, neto, sIng, sFij = '', sGas = '';
+  let ing, fij, apa, gas, neto, dIng, dFij = [], dGas, nGas = '';   /* d…: lo que sale en el bocadillo de la «i» */
   if (ym > cur){
     const r = rows.find(x => x.ym === ym), n = recargasEnMes(ym, Number(S.cfg.sobre.dia) || 0);
     ing = r.ing + (r.stby || 0) + r.plIng; apa = r.apar; fij = r.gas - r.sobre - r.apar; gas = r.sobre + r.plGas; neto = r.neto;
-    sIng = lst([nom || 'Nómina prevista', r.stby && 'STBY', r.plIng && 'planificados'].filter(Boolean));
-    sGas = lst([r.sobre && `El sobre, ${n} ${diaPl(S.cfg.sobre.dia)}`, r.plGas && `${e0(r.plGas)} planificados`].filter(Boolean));
+    dIng = [[nom || 'Nómina prevista', r.ing], ['STBY', r.stby], ['Planificados', r.plIng]];
+    dGas = [[`El sobre, ${n} ${diaPl(S.cfg.sobre.dia)}`, r.sobre], ['Planificados', r.plGas]];
   } else {
     const M = ym === cur ? sobraMes(hoy) : {pendIng:0, pendFijos:0, pendHuchas:0, sobre:0, plan:0, sobra:R.neto}, otros = r2(R.ing - R.nom);
     ing = R.ing + R.hStby + M.pendIng; fij = R.fijos + M.pendFijos; apa = R.huchas + R.hStby + M.pendHuchas; gas = R.gas - R.fijos + M.sobre + M.plan; neto = M.sobra;
-    sIng = lst([nom, R.hStby && 'STBY', otros && 'otros'].filter(Boolean)) + (M.pendIng ? `${R.ing ? '. ' : ''}Faltan ${e0(M.pendIng)} por cobrar` : '');
-    sFij = M.pendFijos ? `Faltan ${e0(M.pendFijos)} por pagar` : '';
-    const ya = r2(R.gas - R.fijos); if (M.sobre > 0 || M.plan) sGas = lst([ya > 0 && `${e0(ya)} gastados`, M.sobre > 0 && `${e0(M.sobre)} por gastar`, M.plan && `${e0(M.plan)} planificados`].filter(Boolean));
+    dIng = [[nom, R.nom], ['STBY', R.hStby], ['Otros', otros], ['Falta por cobrar', M.pendIng]];
+    if (M.pendFijos) dFij = [['Ya pagado', R.fijos], ['Falta por pagar', M.pendFijos]];
+    dGas = M.sobre > 0 || M.plan ? [['Ya gastado', R.gas - R.fijos], ['Queda en el sobre', M.sobre], ['Planificados', M.plan]] : [];
+    nGas = M.sobre > 0 ? 'Contando con que gastes lo que queda en el sobre.' : dGas.length ? '' : 'Todo lo que no es un fijo: compras, salidas, ropa…';
   }
-  const fila = (k, v, sub = '') => Math.abs(r2(v)) < .01 ? '' : `<div><dt>${k}${sub ? `<small>${sub}</small>` : ''}</dt><dd${v > 0 ? ' class="p"' : ''}>${eur(r2(v), {signo:v > 0})}</dd></div>`;
+  const fila = (k, v, d = [], n = '') => { if (Math.abs(r2(v)) < .01) return ''; const l = d.filter(([, x]) => Math.abs(r2(x || 0)) >= .01);
+    const i = l.length || n ? `<button type="button" class="inf" data-act="inf" aria-expanded="false" aria-label="Qué hay en ${k}">i</button>` : '';
+    return `<div><dt>${k}${i}</dt><dd${v > 0 ? ' class="p"' : ''}>${eur(r2(v), {signo:v > 0})}</dd>${i ? `<span class="boc" role="note" hidden>${l.map(([a, x]) => `<span class="bl"><span>${a}</span><b>${eur(r2(x))}</b></span>`).join('')}${n ? `<span class="bn">${n}</span>` : ''}</span>` : ''}</div>`; };
   const falta = neto < 0, pas = ym < cur, tot = pas ? (falta ? 'Te faltaron' : 'Te sobraron') : falta ? 'Te faltarán' : 'Te sobrarán';
   /* Lo que va a ahorro e inversión no es un gasto: no se resta para saber si te falta. Va debajo, en su línea, con lo que queda libre después */
   const dest = destAhorro(ym, false), pos = dest.filter(x => x.v > 0), aho = r2(pos.reduce((a, x) => a + x.v, 0)), libre = r2(neto - aho), sac = R.deAhorro ? [] : dest.filter(x => x.v < 0);
   const guarda = aho > 0 ? `<div><dt>Guardado en ${pos.length === 1 ? esc(pos[0].n) : 'ahorro e inversión'}</dt><dd>${eur(aho)}</dd></div>${libre >= 0 ? `<div><dt>${pas ? 'Te quedaron libres' : 'Te quedan libres'}</dt><dd>${eur(libre)}</dd></div>` : ''}` : '';
   const nota = sac.length ? `<p>Sacaste ${lst(sac.map(x => `${eur(-x.v)} de ${esc(x.n)}`))}.</p>` : '';
-  return `<div class="calc cuenta"><h3 class="section-t">${cap(mesNombre(ym))}, ${pas ? 'mes cerrado' : ym === cur ? 'en curso' : 'previsto'}</h3><dl>${fila(ym > cur ? 'Ingresos' : 'Ingresado', ing, sIng)}${fila(`Sacado de ${esc(R.sacadoDe.join(' y ') || 'tus ahorros')}`, R.deAhorro)}${fila('Fijos', -fij, sFij)}${fila('Apartado en huchas', -apa)}${fila('Gastos', -gas, sGas)}<div class="tot${falta ? ' neg' : ''}"><dt>${tot}</dt><dd>${eur(Math.abs(neto))}</dd></div>${guarda}</dl>${nota}</div>`;
+  return `<div class="calc cuenta"><h3 class="section-t">${cap(mesNombre(ym))}, ${pas ? 'mes cerrado' : ym === cur ? 'en curso' : 'previsto'}</h3><dl>${fila(ym > cur ? 'Ingresos' : 'Ingresado', ing, dIng)}${fila(`Sacado de ${esc(R.sacadoDe.join(' y ') || 'tus ahorros')}`, R.deAhorro)}${fila('Fijos', -fij, dFij)}${fila('Apartado en huchas', -apa)}${fila('Gastos', -gas, dGas, nGas)}<div class="tot${falta ? ' neg' : ''}"><dt>${tot}</dt><dd>${eur(Math.abs(neto))}</dd></div>${guarda}</dl>${nota}</div>`;
 }
 function vFuturo(){
   const {rows, hist} = proyeccion(false), cur = rows[0].ym, conIpc = proyeccion(true).rows, menosIpc = r2(rows[rows.length - 1].acum - conIpc[conIpc.length - 1].acum);
@@ -4033,6 +4048,8 @@ const ACT = {
   hero: b => { if ((S.hero || 'semana') === b.dataset.v) return; S.hero = b.dataset.v; render(); },
   cmp: () => { S.cmp = !S.cmp; render(); },
   'cmp-cat': b => sheetCmpCat(b.dataset.id),
+  inf: b => { const d = b.closest('div').querySelector('.boc'), abre = d.hidden; cierraBoc(); if (!abre) return; d.hidden = false; b.setAttribute('aria-expanded', 'true');
+    const r = b.getBoundingClientRect(); d.style.animation = 'none'; const x = r.left + r.width/2 - d.getBoundingClientRect().left; d.style.animation = ''; d.style.setProperty('--x', x.toFixed(1) + 'px'); },
   'ana-mes': b => { S.anaMes = S.anaMes === b.dataset.ym ? null : b.dataset.ym; render(); },
   ana: b => { if ((S.ana || 'gastos') === b.dataset.v) return; S.ana = b.dataset.v; render(); },
   setmes: b => { S.mes = b.dataset.v === ymOf(hoyISO()) ? null : b.dataset.v; render(); },
