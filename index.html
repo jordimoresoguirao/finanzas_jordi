@@ -719,8 +719,8 @@ body.locked{overflow:hidden}
 .btn,.rbtn,.chip,.hacc i,.hoja,.cd{transition:transform .16s cubic-bezier(.32,.72,0,1)}
 .btn:active,.rbtn:active:not(:disabled),.chip:active,.hacc button:active i,.hoja:active,.cd:active{transform:scale(.95)}
 /* Cifras que ruedan al cambiar */
-.rd-c{display:inline-block;position:relative;clip-path:inset(-.04em -.14em)}.rd-c>b{visibility:hidden;font-weight:inherit;color:inherit}
-.rd-t{position:absolute;left:0;top:0;width:100%;display:grid;will-change:transform}.rd-t>i{font-style:normal;display:block;text-align:center}
+.rd-c{display:inline-block;position:relative;clip-path:inset(-.04em -.14em)}.rd-c>rd-b{visibility:hidden}
+.rd-t{position:absolute;left:0;top:0;width:100%;display:grid;will-change:transform}.rd-t>rd-i{display:block;text-align:center}
 /* El sobre: los billetes que asoman son lo que te queda */
 .hsob{--sw:clamp(108px,32vw,130px);display:grid;grid-template-columns:minmax(0,1fr) auto;gap:10px;align-items:center;margin-top:14px;text-align:left;min-height:calc(var(--sw)*.886)}
 .hsob.solo{grid-template-columns:minmax(0,1fr)}.hsob.solo .hsal{margin:0}.hsob.solo .big{font-size:clamp(38px,12.3vw,50px)}
@@ -1312,9 +1312,9 @@ const cifras = {};
 function ruedaCifras(){ $('#view').querySelectorAll('[data-rd]').forEach(el => { const k = el.dataset.rd, t = el.textContent, a = cifras[k]; cifras[k] = t; if (a != null && a !== t && !quieto() && /\d/.test(a) && /\d/.test(t)) rueda(el, a, t); }); }
 function rueda(el, a, t){
   const A = [...a], T = [...t], off = A.length - T.length, num = x => Number(x.replace(/[^\d]/g, '')) || 0, sube = num(t) >= num(a), dig = c => c >= '0' && c <= '9', an = [];
-  el.innerHTML = `<span class="sr">${esc(t)}</span>` + T.map((c, i) => { const v = A[i + off]; if (!dig(c) || c === v) return `<span aria-hidden="true">${esc(c)}</span>`;
+  el.innerHTML = `<rd-s class="sr">${esc(t)}</rd-s>` + T.map((c, i) => { const v = A[i + off]; if (!dig(c) || c === v) return `<rd-n aria-hidden="true">${esc(c)}</rd-n>`;
     const l = []; if (v != null && dig(v)){ const st = c > v ? 1 : -1; for (let n = Number(v); n !== Number(c); n += st) l.push(n); } else l.push('\u00a0'); l.push(c);
-    if (!sube) l.reverse(); an.push(l.length); return `<span class="rd-c" aria-hidden="true"><b>${c}</b><span class="rd-t">${l.map(x => `<i>${x}</i>`).join('')}</span></span>`; }).join('');
+    if (!sube) l.reverse(); an.push(l.length); return `<rd-c class="rd-c" aria-hidden="true"><rd-b>${c}</rd-b><rd-t class="rd-t">${l.map(x => `<rd-i>${x}</rd-i>`).join('')}</rd-t></rd-c>`; }).join('');
   const ts = [...el.querySelectorAll('.rd-t')]; let fin = null;
   ts.forEach((x, i) => { const top = `translateY(${(-(an[i] - 1)/an[i]*100).toFixed(3)}%)`, z = 'translateY(0)'; x.style.transform = sube ? top : z;
     fin = x.animate([{transform:sube ? z : top}, {transform:sube ? top : z}], {duration:480 + i*55, easing:SUAVE}); });
