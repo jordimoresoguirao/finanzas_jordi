@@ -2226,16 +2226,23 @@ function proyeccion(conIpc){
   for (let k = 5; k >= 1; k--){ const ym = addMonths(cur, -k); if (!first || ym < first) continue; const r = realMes(ym); hist.push({ym, neto:r.neto, ing:r.ing, gas:r.gas, huchas:r.huchas, ahorro:r.ahorro}); }
   return {rows, hist, im};
 }
+const cifra = v => PRIVADO || Math.abs(v) >= 1e4 ? kfmt(v) : eur(v, {dec:0}).replace(/\s*€/, '');
 function chartSVG(bars, sel){
   const W = 340, H = 196, pT = 20, pB = 24, pX = 4, n = bars.length, slot = (W - pX*2)/n, bw = Math.min(22, slot*.62);
-  const max = Math.max(1, ...bars.map(b => b.v)), min = Math.min(0, ...bars.map(b => b.v)), span = max - min || 1, plotH = H - pT - pB - 14;
+  /* Un mes que se sale mucho, para bien o para mal, dejaría a los demás en nada: su barra se corta y se marca, como en los días de Inicio.
+     Se sale si pasa del doble del tercero más grande; la cortada queda algo más alta que la mayor de las demás */
+  const abs = bars.map(b => Math.abs(b.v)).sort((x, z) => z - x), lim = abs.length > 4 ? Math.max(abs[2], 100)*2 : Infinity;
+  const tope = abs[0] > lim ? Math.max(100, ...abs.filter(x => x <= lim))*1.15 : Infinity, alto = v => Math.max(-tope, Math.min(tope, v));
+  const max = Math.max(1, ...bars.map(b => alto(b.v))), min = Math.min(0, ...bars.map(b => alto(b.v))), span = max - min || 1, plotH = H - pT - pB - 14;
   const y = v => pT + (max - v)/span*plotH, y0 = y(0);
   let s = `<svg viewBox="0 0 ${W} ${H}" class="chart" role="img" aria-label="Ahorro neto por mes, real y previsto"><line x1="${pX}" x2="${W-pX}" y1="${y0.toFixed(1)}" y2="${y0.toFixed(1)}" class="axis"/>`;
   bars.forEach((b, i) => {
-    const cx = pX + slot*i + slot/2, yv = y(b.v), top = Math.min(yv, y0), h = Math.max(Math.abs(yv - y0), 1.5);
+    const cx = pX + slot*i + slot/2, yv = y(alto(b.v)), top = Math.min(yv, y0), h = Math.max(Math.abs(yv - y0), 1.5);
     s += `<g class="bg${b.ym === sel ? ' sel' : ''}" data-act="ana-mes" data-ym="${b.ym}" role="button" tabindex="0" aria-pressed="${b.ym === sel}" aria-label="${cap(mesAnyo(b.ym))}: ${eur(b.v, {dec:0})}. Ver el detalle"><rect class="hit" x="${(cx - slot/2 + 1).toFixed(1)}" y="2" width="${(slot - 2).toFixed(1)}" height="${H - 4}" rx="8"/>`;
-    s += `<rect x="${(cx-bw/2).toFixed(1)}" y="${top.toFixed(1)}" width="${bw.toFixed(1)}" height="${h.toFixed(1)}" rx="4" class="${b.real ? 'b-real' : 'b-proj'}${b.v < 0 ? ' neg' : ''}"></rect>`;
-    s += `<text x="${cx.toFixed(1)}" y="${(b.v >= 0 ? top - 5 : top + h + 11).toFixed(1)}" class="lbl" text-anchor="middle">${kfmt(b.v)}</text>`;
+    /* la cortada son dos trozos: la punta y el resto */
+    const P = 11, G = 5, trozos = Math.abs(b.v) <= tope ? [[top, h]] : b.v > 0 ? [[top, P], [top + P + G, h - P - G]] : [[top, h - P - G], [top + h - P, P]];
+    for (const [ty, th] of trozos) s += `<rect x="${(cx-bw/2).toFixed(1)}" y="${ty.toFixed(1)}" width="${bw.toFixed(1)}" height="${th.toFixed(1)}" rx="4" class="${b.real ? 'b-real' : 'b-proj'}${b.v < 0 ? ' neg' : ''}"></rect>`;
+    s += `<text x="${cx.toFixed(1)}" y="${(b.v >= 0 ? top - 5 : top + h + 11).toFixed(1)}" class="lbl" text-anchor="middle">${cifra(b.v)}</text>`;
     s += `<text x="${cx.toFixed(1)}" y="${H-6}" class="mlbl${b.cur ? ' cur' : ''}" text-anchor="middle">${MESES_C[Number(b.ym.slice(5))-1]}</text></g>`;
   });
   const iP = bars.findIndex(b => !b.real); if (iP > 0){ const x = (pX + slot*iP).toFixed(1); s += `<line x1="${x}" x2="${x}" y1="${pT-12}" y2="${H-pB}" class="divider"/>`; }
@@ -2303,7 +2310,7 @@ function vFuturo(){
   return `<section class="card"><div style="display:grid;gap:4px"><h2>Lo que te sobra cada mes</h2><p class="muted">Toca un mes para ver su cuenta.</p></div>
     <div class="legend"><span><i class="lg-real"></i>Mes cerrado</span><span><i class="lg-proj"></i>Previsto</span></div>
     ${chartSVG(bars, sel)}
-    <div class="acu"><h3 class="section-t">Acumulado desde ${ini >= addMonths(cur, -6) ? mesNombre(ini) : mesAnyo(ini)}</h3><div class="acu-f" style="grid-template-columns:repeat(${bars.length},1fr)">${bars.map(b => `<span class="${b.ym === sel ? 'sel' : ''}${acu[b.ym] < 0 ? ' neg' : ''}" data-act="ana-mes" data-ym="${b.ym}"><i class="sr">${cap(mesNombre(b.ym))}: </i>${Math.abs(acu[b.ym]) < 1e4 ? eur(acu[b.ym], {dec:0}).replace(/\s*€/, '') : kfmt(acu[b.ym])}</span>`).join('')}</div></div>
+    <div class="acu"><h3 class="section-t">Acumulado desde ${ini >= addMonths(cur, -6) ? mesNombre(ini) : mesAnyo(ini)}</h3><div class="acu-f" style="grid-template-columns:repeat(${bars.length},1fr)">${bars.map(b => `<span class="${b.ym === sel ? 'sel' : ''}${acu[b.ym] < 0 ? ' neg' : ''}" data-act="ana-mes" data-ym="${b.ym}"><i class="sr">${cap(mesNombre(b.ym))}: </i>${cifra(acu[b.ym])}</span>`).join('')}</div></div>
     ${detalleMes(sel, rows)}${lejos.length ? `<div class="plm"><h3 class="section-t">Más adelante</h3>${filasPlan(lejos, true)}</div>` : ''}
     ${!S.recs.length ? `<p class="banner">Aún no tienes fijos. Añade la nómina y los gastos fijos para que la proyección tenga sentido.</p>` : ''}</section>`;
 }
