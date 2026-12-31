@@ -514,6 +514,7 @@ a.btn{text-decoration:none;color:inherit}
 .actions.one{grid-template-columns:1fr}
 .calc{background:var(--surface-2);border-radius:18px;padding:14px 16px;display:grid;gap:10px;font-size:12.5px}
 .calc dl{display:grid;gap:6px}
+.cuenta{font-size:14px;gap:12px}.cuenta dl{gap:11px}.cuenta dd{font-weight:700}.cuenta dd.p{color:var(--pos)}.cuenta .tot dd{font-weight:800}.cuenta .tot.neg dd{color:var(--neg)}
 .calc dl div{display:flex;justify-content:space-between;gap:10px}
 .calc dt{color:var(--ink-2)}
 .hlist{display:grid}.hrow{display:flex;align-items:center;gap:10px;padding:9px 0;border-bottom:1px solid var(--line)}.hrow:last-child{border-bottom:0}
@@ -1011,21 +1012,21 @@ function simularAmortizacion(C, r, cuota, X, comPct){
 
 /* Lo previsto para un mes: fijos + pagas extra + sobre (recargas reales del mes) + planificados. f = factor IPC */
 function habitualMes(ym, ctx, f = 1){
-  const {recs, plans, cfg} = ctx, est = ctx.estVar || {}, huchas = ctx.huchas; let ing = 0, gFijo = 0, gVar = 0;
+  const {recs, plans, cfg} = ctx, est = ctx.estVar || {}, huchas = ctx.huchas; let ing = 0, gFijo = 0, gVar = 0, apar = 0;
   for (const rc of recs){ if (!recActiva(rc, ym)) continue;
     if (rc.tipo==='ingreso'){ const real = rc.variable && ctx.realIng ? ctx.realIng(rc, ym) : 0; ing += real > 0 ? real : (rc.variable && est[rc.id] != null) ? est[rc.id] : rc.importe; }
     else if (rc.tipo==='gasto'){
       if (rc.deuda){ const df = ctx.deudas && ctx.deudas[rc.deuda];
         gFijo += !df ? rc.importe : (df.pagado || (df.fin && ym > df.fin)) ? 0 : (ym === df.fin ? df.ultima : rc.importe); }
       else gVar += rc.importe; }
-    else if (rc.tipo==='traspaso' && huchas && huchas.has(rc.hacia)) gFijo += rc.importe; }
+    else if (rc.tipo==='traspaso' && huchas && huchas.has(rc.hacia)){ gFijo += rc.importe; apar += rc.importe; } }
   const mes = Number(ym.slice(5)), su = cfg.sueldo || {};
   const extra = (Number(su.pagas)===14 && (su.meses||[6,12]).includes(mes)) ? (Number(su.extra)||0) : 0;
   const sb = cfg.sobre || {}; const sobre = sb.importe > 0 ? Math.max(sb.importe * recargasEnMes(ym, Number(sb.dia)||0) + (ctx.adelMes ? ctx.adelMes(ym) : 0), 0) : 0;
   let plIng = 0, plGas = 0;
   for (const p of plans){ if (!planEnMes(p, ym)) continue; if (p.tipo==='ingreso') plIng += p.importe; else plGas += p.importe; }
   const gas = gFijo + (gVar + sobre)*f;
-  return {ing:r2(ing+extra), extra:r2(extra), sobre:r2(sobre*f), gas:r2(gas), plIng:r2(plIng), plGas:r2(plGas), neto:r2(ing + extra + plIng - gas - plGas)};
+  return {ing:r2(ing+extra), extra:r2(extra), sobre:r2(sobre*f), gas:r2(gas), apar:r2(apar), plIng:r2(plIng), plGas:r2(plGas), neto:r2(ing + extra + plIng - gas - plGas)};
 }
 /* Valor de unas cuotas en euros de hoy, descontando la inflación mensual im */
 function valorHoy(p, im, cur){ let v = 0; for (let j = 0; j < (Number(p.cuotas)||1); j++){ const k = Math.max(monthsBetween(cur, addMonths(p.mes, j)), 0); v += p.importe/Math.pow(1+im, k); } return r2(v); }
@@ -1450,7 +1451,7 @@ function porPagar(ym, hoy){
    lo que va a ahorro e inversión se cuenta aparte y el STBY va por su lado (su pantalla y su hucha).
    Es también el ahorro neto del mes en curso en Análisis → Futuro. */
 function realMes(ym){
-  const cm = ctasMap(), sb = S.cfg.sobre, R = {ing:0, nom:0, gas:0, huchas:0, ahorro:0, hIn:0, hOut:0, hStby:0, sacado:0, sacPool:0, devuelto:0, devPool:0}, sacadoDe = {}, nomF = [], stbyDe = {};
+  const cm = ctasMap(), sb = S.cfg.sobre, R = {ing:0, nom:0, gas:0, fijos:0, huchas:0, ahorro:0, hIn:0, hOut:0, hStby:0, sacado:0, sacPool:0, devuelto:0, devPool:0}, sacadoDe = {}, nomF = [], stbyDe = {};
   const hStby = new Set(S.stby.map(t => t.hucha).filter(Boolean));
   const esStby = m => !!m.stby || m.cat === 'stby' || m.cat === 'stby-g';
   const hucha = id => cm[id]?.tipo === 'hucha' && id !== sb.origen, ahorro = id => esAhorro(cm[id]);
@@ -1458,7 +1459,7 @@ function realMes(ym){
   for (const m of S.movs){
     if (mesDe(m) !== ym || (esStby(m) && !String(m.id).startsWith('stby-i-'))) continue;
     if (m.tipo === 'ingreso'){ R.ing += m.importe; if (m.cat === 'nomina'){ R.nom += m.importe; nomF.push(m.fecha); } }
-    else if (m.tipo === 'gasto'){ if (!hucha(m.cuenta)) R.gas += m.importe; }   /* lo que pagas desde una hucha ya contó al apartarlo */
+    else if (m.tipo === 'gasto'){ if (!hucha(m.cuenta)){ R.gas += m.importe; if (m.rec) R.fijos += m.importe; } }   /* lo que pagas desde una hucha ya contó al apartarlo */
     else if (m.tipo === 'traspaso'){
       /* Lo que sacas de tus ahorros (Trade Republic, MyInvestor…) no es dinero de la nómina: no cuenta como apartado en una hucha
          y, si va al banco o a la tarjeta, entra en el mes como dinero de más. Si lo devuelves a mano el mismo mes, se descuenta */
@@ -2255,36 +2256,33 @@ function destAhorro(ym, junto = true){
   }
   return Object.entries(d).filter(([, v]) => Math.abs(v) >= 0.01).map(([k, v]) => ({n:k.replace('\0', ''), v})).sort((a, b) => Math.abs(b.v) - Math.abs(a.v));
 }
-/* El detalle de una barra: mes cerrado (lo que pasó), en curso (lo que llevas y lo que falta) o previsto */
+/* La cuenta de un mes, siempre en el mismo orden: lo que entra, los fijos, lo que apartas y los gastos. Cada línea es la del mes entero:
+   en el mes en curso ya lleva dentro lo que falta por cobrar, pagar o gastar del sobre. Sumadas dan lo que te sobra o te falta */
 function detalleMes(ym, rows){
-  const cur = rows[0].ym, fila = (k, v, cls = '') => `<div class="${cls}"><dt>${k}</dt><dd>${eur(v)}</dd></div>`;
-  /* El IRPF del STBY que recuperas de su hucha compensa la nómina más baja: se enseña dentro de «Entró». Las huchas, solo lo apartado */
-  /* Lo que entra, por separado: la nómina (con su fecha), otros ingresos y lo que pasaste de la hucha del STBY */
+  const hoy = hoyISO(), cur = rows[0].ym, R = realMes(ym), e0 = v => eur(v, {dec:0});
   const lst = xs => xs.map((x, i) => `${i && i === xs.length - 1 ? ' y ' : i ? ', ' : ''}${x}`).join('');
-  const nomK = R => `Nómina${R.nomF.length ? ` del ${lst(R.nomF.map(fechaDM))}` : ''}`;
-  const stby = R => R.hStby ? `<div><dt>Del STBY<small>${R.stbyDe.length === 1 ? `De la hucha, por ${esc(R.stbyDe[0].n)}` : `De la hucha: ${esc(lst(R.stbyDe.map(x => `${x.n} ${eur(x.v)}`)))}`}</small></dt><dd>${eur(R.hStby)}</dd></div>` : '';
-  const entro = (ing, R) => { const otros = r2(ing - R.nom); return (R.nom ? fila(nomK(R), R.nom) : '') + (otros ? fila(R.nom ? 'Otros ingresos' : 'Entró', otros) : '') + stby(R); };
-  const huchas = (R, pasado) => { const out = r2(R.hOut - R.hStby); return (R.hIn ? fila(pasado ? 'Apartaste en huchas' : 'Apartado en huchas', -R.hIn) : '') + (out ? fila(pasado ? 'Sacaste de huchas' : 'Sacado de huchas', out) : ''); };
-  let titulo, dl, total, verbo;
-  if (ym < cur){
-    const R = realMes(ym); titulo = 'mes cerrado'; verbo = 'fueron'; total = ['Te sobró', R.neto];
-    dl = entro(R.ing, R) + (R.deAhorro ? fila('De tus ahorros', R.deAhorro) : '') + fila('Gastaste', -R.gas) + huchas(R, true);
-  } else if (ym === cur){
-    const M = sobraMes(hoyISO()); titulo = 'en curso'; verbo = 'van'; total = ['Te sobrará', M.sobra];
-    const falta = [M.pendFijos && `fijos ${eur(M.pendFijos, {dec:0})}`, M.sobre && `sobre ${eur(M.sobre, {dec:0})}`, M.pendHuchas && `huchas ${eur(M.pendHuchas, {dec:0})}`, M.plan && `planificados ${eur(M.plan, {dec:0})}`].filter(Boolean);
-    const RM = realMes(ym); dl = entro(M.ing, RM) + (M.pendIng ? fila('Falta por cobrar', M.pendIng) : '') + (M.deAhorro ? fila('De tus ahorros', M.deAhorro) : '') + fila('Gastado', -M.gas) + huchas(RM, false)
-       + (M.pend ? `<div><dt>Falta por pagar<small>${falta.join(', ')}</small></dt><dd>${eur(-M.pend)}</dd></div>` : '');
+  const nom = R.nom ? `Nómina del ${lst(R.nomF.map(fechaDM))}` : '';
+  let ing, fij, apa, gas, neto, sIng, sFij = '', sGas = '';
+  if (ym > cur){
+    const r = rows.find(x => x.ym === ym), n = recargasEnMes(ym, Number(S.cfg.sobre.dia) || 0);
+    ing = r.ing + (r.stby || 0) + r.plIng; apa = r.apar; fij = r.gas - r.sobre - r.apar; gas = r.sobre + r.plGas; neto = r.neto;
+    sIng = lst([nom || 'Nómina prevista', r.stby && 'STBY', r.plIng && 'planificados'].filter(Boolean));
+    sGas = lst([r.sobre && `El sobre, ${n} ${diaPl(S.cfg.sobre.dia)}`, r.plGas && `${e0(r.plGas)} planificados`].filter(Boolean));
   } else {
-    const r = rows.find(x => x.ym === ym), n = recargasEnMes(ym, Number(S.cfg.sobre.dia) || 0), RF = realMes(ym); titulo = 'previsto'; verbo = 'irán'; total = ['Te sobrará', r.neto];
-    const ingK = !RF.nom ? 'Ingresos' : Math.abs(r.ing - RF.nom) < .005 ? `${nomK(RF)}<small>Ya la has cobrado</small>` : `Ingresos<small>Con la ${nomK(RF).toLowerCase()}, que ya has cobrado</small>`;
-    dl = `<div><dt>${ingK}</dt><dd>${eur(r.ing)}</dd></div>` + stby(RF) + (r.plIng ? fila('Ingresos planificados', r.plIng) : '') + fila('Fijos, préstamo y huchas', -(r.gas - r.sobre))
-       + (r.sobre ? `<div><dt>Sobre<small>${n} ${diaPl(S.cfg.sobre.dia)}</small></dt><dd>${eur(-r.sobre)}</dd></div>` : '') + (r.plGas ? fila('Gastos planificados', -r.plGas) : '');
+    const M = ym === cur ? sobraMes(hoy) : {pendIng:0, pendFijos:0, pendHuchas:0, sobre:0, plan:0, sobra:R.neto}, otros = r2(R.ing - R.nom);
+    ing = R.ing + R.hStby + M.pendIng; fij = R.fijos + M.pendFijos; apa = R.huchas + R.hStby + M.pendHuchas; gas = R.gas - R.fijos + M.sobre + M.plan; neto = M.sobra;
+    sIng = lst([nom, R.hStby && 'STBY', otros && 'otros'].filter(Boolean)) + (M.pendIng ? `${R.ing ? '. ' : ''}Faltan ${e0(M.pendIng)} por cobrar` : '');
+    sFij = M.pendFijos ? `Faltan ${e0(M.pendFijos)} por pagar` : '';
+    sGas = lst([M.sobre > 0 && `Con los ${e0(M.sobre)} que quedan del sobre`, M.plan && `${e0(M.plan)} planificados`].filter(Boolean));
   }
-  const dest = destAhorro(ym, false), pos = dest.filter(x => x.v > 0), tot = r2(pos.reduce((a, x) => a + x.v, 0)), sac = dest.filter(x => x.v < 0);
-  const lista = xs => xs.map((x, i) => `${i && i === xs.length - 1 ? ' y ' : i ? ', ' : ''}${eur(Math.abs(x.v))} ${x.v > 0 ? 'a' : 'de'} ${esc(x.n)}`).join('');
-  const nota = (pos.length ? `<p>${total[1] < 0 ? 'Además' : 'De eso'}, ${pos.length === 1 ? `${eur(tot)} ${verbo} a ${esc(pos[0].n)}` : `${eur(tot)} ${verbo} a ahorro: ${lista(pos)}`}.</p>` : '')
-             + (sac.length ? `<p>Sacaste ${lista(sac)}.</p>` : '');
-  return `<div class="calc"><h3 class="section-t">${cap(mesNombre(ym))}, ${titulo}</h3><dl>${dl}${fila(total[0], total[1], 'tot')}</dl>${nota}</div>`;
+  const fila = (k, v, sub = '') => Math.abs(r2(v)) < .01 ? '' : `<div><dt>${k}${sub ? `<small>${sub}</small>` : ''}</dt><dd${v > 0 ? ' class="p"' : ''}>${eur(r2(v), {signo:v > 0})}</dd></div>`;
+  const falta = neto < 0, pas = ym < cur, tot = pas ? (falta ? 'Te faltaron' : 'Te sobraron') : falta ? 'Te faltarán' : 'Te sobrarán';
+  /* Lo que va a ahorro e inversión no es gasto: se dice debajo, con lo que queda libre después */
+  const dest = destAhorro(ym, false), pos = dest.filter(x => x.v > 0), aho = r2(pos.reduce((a, x) => a + x.v, 0)), libre = r2(neto - aho), sac = R.deAhorro ? [] : dest.filter(x => x.v < 0);
+  const van = pas ? 'fueron' : ym === cur ? 'van' : 'irán', dq = pos.length === 1 ? esc(pos[0].n) : 'ahorro e inversión';
+  const nota = (aho > 0 ? `<p>${libre < 0 ? 'Aparte' : 'De ahí'}, ${eur(aho)} ${van} a ${dq}${libre >= 0 ? `: te ${pas ? 'quedaron' : ym === cur ? 'quedan' : 'quedarán'} <b>${eur(libre)}</b> libres` : ''}.</p>` : '')
+             + (sac.length ? `<p>Sacaste ${lst(sac.map(x => `${eur(-x.v)} de ${esc(x.n)}`))}.</p>` : '');
+  return `<div class="calc cuenta"><h3 class="section-t">${cap(mesNombre(ym))}, ${pas ? 'mes cerrado' : ym === cur ? 'en curso' : 'previsto'}</h3><dl>${fila(ym > cur ? 'Ingresos' : 'Ingresado', ing, sIng)}${fila(`Sacado de ${esc(R.sacadoDe.join(' y ') || 'tus ahorros')}`, R.deAhorro)}${fila('Fijos', -fij, sFij)}${fila('Apartado en huchas', -apa)}${fila('Gastos', -gas, sGas)}<div class="tot${falta ? ' neg' : ''}"><dt>${tot}</dt><dd>${eur(Math.abs(neto))}</dd></div></dl>${nota}</div>`;
 }
 function vFuturo(){
   const {rows, hist} = proyeccion(false), cur = rows[0].ym, conIpc = proyeccion(true).rows, menosIpc = r2(rows[rows.length - 1].acum - conIpc[conIpc.length - 1].acum);
