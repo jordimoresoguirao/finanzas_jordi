@@ -1543,7 +1543,7 @@ function proximos(hoy, dias = 35){
 function vInicio(){
   if (!S.cfg) return (S.def.cfg || S.mode !== 'db') ? (S.mode === 'cargando' ? vCargando() : vBienvenida()) : vCargando();
   const hoy = hoyISO();
-  return vHdrInicio(hoy) + banner() + vPeriodo(hoy) + vWallet() + vLecturaMes(hoy) + vSobrante(hoy) + vNomina(hoy) + vStbyIrpf() + (stbyPend().length ? vStbyMini() : '') + vAvisos(hoy) + vProximos(hoy) + vUltimos();
+  return vHdrInicio(hoy) + banner() + vPeriodo(hoy) + vWallet() + vLecturaMes(hoy) + vSobrante(hoy) + vNomina(hoy) + vStbyIrpf() + (stbyPend().length ? vStbyMini() : '') + vAvisos(hoy) + vProximos(hoy);
 }
 /* Inicio: lo que te queda (semana o mes) en la cabecera verde, con los atajos debajo */
 function vHdrInicio(hoy){
@@ -1779,10 +1779,6 @@ function vAvisos(hoy){
   const cur = ymOf(hoy), L = lecturas(cur, cur, hoy).filter(l => l.nivel === 'alerta' || l.nivel === 'aviso').slice(0, 2);
   if (!L.length) return '';
   return `<section class="card"><div class="card-h"><h2>Avisos</h2><button class="link" data-act="tab" data-tab="analisis">Ver todos</button></div>${readsHTML(L)}</section>`;
-}
-function vUltimos(){
-  const ini = inicioApp() + '-01', l = S.movs.filter(m => m.fecha >= ini).slice(0, 3);
-  return `<section class="card"><div class="card-h"><h2>Últimos movimientos</h2>${l.length ? `<button class="link" data-act="ver-movs">Ver todos</button>` : ''}</div>${l.length ? `<div class="rows">${l.map(m => movRow(m, {fecha:true})).join('')}</div>` : '<p class="muted">Aún no has anotado nada. Toca el botón + para apuntar tu primer gasto.</p>'}</section>`;
 }
 function proxRow(x, hoy){
   const ing = x.tipo === 'ingreso', cuando = x.aprox ? (x.tarde ? 'Pendiente de anotar' : `Hacia el ${fechaDM(x.fecha)}, aproximado`) : `${x.fecha === addDays(hoy, 1) ? 'Mañana' : cap(DIAS[fromISO(x.fecha).getDay()])}, ${fechaDM(x.fecha)}`;
@@ -4087,7 +4083,6 @@ const ACT = {
   'new-deuda': () => sheetDeuda(), 'edit-deuda': b => { const d = S.deudas.find(x => x.id === b.dataset.id); if (d) sheetDeuda(d); },
   'new-obj': b => sheetObj(null, b.dataset.preset), 'edit-obj': b => { const o = S.objs.find(x => x.id === b.dataset.id); if (o) sheetObj(o); },
   ftipo: b => { S.ftipo = b.dataset.v; render(); },
-  'ver-movs': () => ir('movimientos', false),
   'export-json': () => exportar('json'), 'export-csv': () => exportar('csv'),
   reset: () => sheetReset(),
   adelanto: () => sheetAdelanto(), 'new-tras': () => sheetMov(null, {tipo:'traspaso'}),
