@@ -2309,7 +2309,7 @@ function vFuturo(){
   for (let ym = ini; ym < bars[0].ym; ym = addMonths(ym, 1)) a = r2(a + realMes(ym).neto);
   for (const b of bars) acu[b.ym] = a = r2(a + b.v);
   const sel = bars.some(x => x.ym === S.anaMes) ? S.anaMes : cur, ult = bars[bars.length - 1].ym, lejos = S.plans.filter(p => p.mes > ult);
-  return `<section class="card"><div style="display:grid;gap:4px"><h2>Lo que te sobra cada mes</h2><p class="muted">Toca un mes para ver su cuenta.</p></div>
+  return `<section class="card"><h2>Lo que te sobra cada mes</h2>
     <div class="legend"><span><i class="lg-real"></i>Mes cerrado</span><span><i class="lg-proj"></i>Previsto</span></div>
     ${chartSVG(bars, sel)}
     <div class="acu"><h3 class="section-t">Acumulado desde ${ini >= addMonths(cur, -6) ? mesNombre(ini) : mesAnyo(ini)}</h3><div class="acu-f" style="grid-template-columns:repeat(${bars.length},1fr)">${bars.map(b => `<span class="${b.ym === sel ? 'sel' : ''}${acu[b.ym] < 0 ? ' neg' : ''}" data-act="ana-mes" data-ym="${b.ym}"><i class="sr">${cap(mesNombre(b.ym))}: </i>${cifra(acu[b.ym])}</span>`).join('')}</div></div>
