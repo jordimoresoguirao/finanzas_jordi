@@ -785,6 +785,8 @@ body.locked{overflow:hidden}
 .xl-w{position:relative;display:inline-block;max-width:80%;overflow:hidden}.xl-w>input{position:absolute;inset:0;height:100%}.amount .xl-w>i{visibility:hidden;white-space:pre;font-style:normal;padding:0 5px;display:block;min-width:1.2ch}
 .form .amount .xl-w>i,.form .amount.xl input{font:800 46px/1.15 var(--f-body);letter-spacing:-.04em;font-variant-numeric:tabular-nums}
 .form .amount.xl input{padding:0 3px;text-align:center;caret-color:var(--accent);min-width:0;width:100%;border-radius:0}.form .amount.xl input::placeholder{color:var(--ink-3);opacity:.5}.amount.xl>span:last-child{font-size:26px}
+/* Gasto, ingreso y traspaso, a la misma altura: al pasar de uno a otro, la ventana no se mueve */
+.sheet:has(#fMov){height:min(100%,880px);display:flex;flex-direction:column}#sheetBody:has(#fMov){flex:1 0 auto;display:grid;grid-template-columns:minmax(0,1fr)}#fMov{align-content:space-between}
 .mueve{display:grid;gap:4px;position:relative}.mueve>.note{padding:6px 4px 0}
 .mv{display:grid;gap:6px;padding:16px 16px 15px;background:var(--surface-2);border-radius:22px 22px 8px 8px;transition:background .2s;cursor:pointer}.mv+.mv-f+.mv{border-radius:8px 8px 22px 22px}.mv-r{display:flex;justify-content:space-between;align-items:center;gap:12px;min-width:0}
 .mv-c{position:relative;display:flex;align-items:center;gap:9px;min-width:0;font-weight:700;font-size:15px;line-height:1.2;border-radius:12px}.mv-c .ico{width:32px;height:32px}.mv-c .ico svg{width:18px;height:18px}.mv-c>svg{flex:none;color:var(--ink-3)}.mv-c b{font-weight:700;min-width:min-content;overflow-wrap:break-word}.mv-c .ico:not(.tr,.in,.al){background:var(--surface)}
@@ -796,10 +798,10 @@ body.locked{overflow:hidden}
 .mueve.lg .mv-i{font-size:21px}.mueve.lg.xg .mv-i{font-size:18px}@media (max-width:360px){.mv{padding:14px 13px}.mv-r{gap:8px}.mv-c{gap:7px;font-size:14px}.mv-c .ico{width:28px;height:28px}}
 .mv-s{font-size:12.5px;color:var(--ink-3);font-variant-numeric:tabular-nums}.mv-q{font-size:12.5px;color:var(--ink-3);text-align:right;font-variant-numeric:tabular-nums}.mv-q b{font-weight:700;color:var(--ink)}
 .mv.falta{background:var(--warn-soft)}.mv.falta .mv-s,.mv.falta .mv-q,.mv.falta .mv-q b{color:var(--neg)}.mv.falta .mv-q{font-weight:700}
-.mv-f{position:relative;z-index:1;justify-self:center;width:38px;height:38px;margin:-21px 0;border-radius:50%;display:grid;place-items:center;background:var(--accent);color:var(--accent-ink);box-shadow:0 0 0 4px var(--surface);transition:transform .16s}.mv-f:active{transform:scale(.9)}.mv-f span{display:grid;transition:transform .26s cubic-bezier(.32,.72,0,1)}.mueve.inv .mv-f span{transform:rotate(180deg)}
+.mv-f{position:relative;z-index:1;justify-self:center;width:38px;height:38px;margin:-21px 0;border-radius:50%;display:grid;place-items:center;background:var(--accent);color:var(--accent-ink);box-shadow:0 0 0 4px var(--surface);transition:transform .16s}.mv-f:active{transform:scale(.9)}.mv-f.fija{width:32px;height:32px;margin:-18px 0;background:var(--accent-soft);color:var(--accent);pointer-events:none}.mv-f span{display:grid;transition:transform .26s cubic-bezier(.32,.72,0,1)}.mueve.inv .mv-f span{transform:rotate(180deg)}
 /* En el traspaso, detalle y fecha van en una línea, para que quepa el teclado */
 .form.tras{grid-template-columns:minmax(0,1fr) 132px;gap:14px 8px}.form.tras>*{grid-column:1/-1}.form.tras>#mDetW,.form.tras>#mFecW{grid-column:auto}.form.tras>#mDetW>label,.form.tras>#mFecW>label{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
-.tec{display:grid;grid-template-columns:repeat(3,1fr);gap:2px 6px;touch-action:none;-webkit-user-select:none;user-select:none}.tec button{height:48px;border-radius:16px;display:grid;place-items:center;font:600 23px/1 var(--f-body);color:var(--ink);font-variant-numeric:tabular-nums;transition:background .25s}.tec button:active{background:var(--surface-2);transition:none}@media (max-height:620px){.tec button{height:36px}.mv{padding-block:10px}.form.tras{gap:10px 8px}}
+.tec{display:grid;grid-template-columns:repeat(3,1fr);gap:2px 6px;touch-action:none;-webkit-user-select:none;user-select:none}.tec button{height:clamp(48px,6.6dvh,62px);border-radius:16px;display:grid;place-items:center;font:600 23px/1 var(--f-body);color:var(--ink);font-variant-numeric:tabular-nums;transition:background .25s}.tec button:active{background:var(--surface-2);transition:none}@media (max-height:620px){.tec button{height:36px}.mv{padding-block:10px}.form.tras{gap:10px 8px}}
 .frec{display:flex;gap:8px;overflow-x:auto;scrollbar-width:none;margin:0 -18px;padding:0 18px 2px;scroll-snap-type:x proximity;scroll-padding:0 18px}.frec::-webkit-scrollbar{display:none}
 .frec button{flex:none;scroll-snap-align:start;display:flex;align-items:center;gap:8px;padding:7px 13px 7px 7px;border-radius:999px;background:var(--surface-2);font-size:13px;font-weight:600;color:var(--ink);max-width:210px;transition:transform .16s,background .2s}.frec button:active{transform:scale(.95)}
 .frec button span:last-child{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.frec button b{font-weight:800;margin-left:5px}.frec .ico{width:28px;height:28px}.frec .ico svg{width:16px;height:16px}
@@ -1368,6 +1370,7 @@ const IC = {
   left:'<path d="M14.5 6 8.5 12l6 6"/>',
   right:'<path d="m9.5 6 6 6-6 6"/>',
   down:'<path d="m6 9.5 6 6 6-6"/>',
+  sobre:'<rect x="3.5" y="5.5" width="17" height="13" rx="2.5"/><path d="m4.5 7.8 7.5 5.9 7.5-5.9"/>',
   bajar:'<path d="M12 5v14M6 13l6 6 6-6"/>',
   borra:'<path d="M8.6 5.5h9.9a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H8.6L3 12z"/><path d="m11 9.5 5 5M16 9.5l-5 5"/>',
   arrowr:'<path d="M5 12h14M13 6l6 6-6 6"/>',
@@ -2656,6 +2659,28 @@ const segHTML = (tipos, cur) => `<div class="seg" role="group" aria-label="Tipo"
 const actions = (edit, label) => `<p class="err" role="alert"></p><div class="actions"><button type="button" class="btn ghost" data-act="close">Cancelar</button><button type="submit" class="btn primary">${label || (edit ? 'Guardar' : 'Añadir')}</button></div>`;
 const isYM = s => /^\d{4}-\d{2}$/.test(s);
 
+/* Mover dinero (traspaso y adelanto): dos cajas, con lo que hay y lo que quedará, y un teclado propio, porque el del iPhone tapa el botón */
+const cajaHTML = (l, lista = '') => `<div class="mv" data-l="${l}"><div class="mv-r"><div class="mv-c"><span class="ico"></span><b></b>${lista}</div><button type="button" class="mv-i"></button></div><div class="mv-r"><span class="mv-s"></span><span class="mv-q" aria-live="polite"></span></div></div>`;
+function pintaCaja(b, {icon, cls = '', nom, hay, queda, falta, mas, t, aqui}){
+  const im = b.querySelector('.mv-i'), ico = b.querySelector('.ico'), w = b.parentElement; ico.className = `ico ${cls}`; ico.innerHTML = ic(icon); b.querySelector('.mv-c b').textContent = nom;
+  b.querySelector('.mv-s').textContent = hay; b.querySelector('.mv-q').innerHTML = queda; b.classList.toggle('falta', !!falta);
+  im.innerHTML = `${mas ? '+' : '−'}${esc(t) || '0,00'}<i></i> €`; im.classList.toggle('v', !(parseImporte(t) > 0)); im.setAttribute('aria-pressed', String(!!aqui)); im.setAttribute('aria-label', `Importe: ${t || '0'} euros`);
+  w.classList.toggle('lg', t.length > 6); w.classList.toggle('xg', t.length > 8);
+}
+const tecHTML = () => `<div class="tec" role="group" aria-label="Teclado del importe">${[1, 2, 3, 4, 5, 6, 7, 8, 9, ',', 0, 'x'].map(k => `<button type="button" data-k="${k}"${k === 'x' ? ' aria-label="Borrar"' : k === ',' ? ' aria-label="Coma"' : ''}>${k === 'x' ? ic('borra', 25, 1.9) : k}</button>`).join('')}</div>`;
+/* Escribe en la casilla im. Lo que ya venía escrito se cambia al teclear */
+function montaTec(f, im, activo = () => true){
+  const tc = f.querySelector('.tec'); let venia = !!im.value;
+  const tecla = k => { let t = im.value;
+    if (k === 'x') t = t.slice(0, -1);
+    else { if (venia) t = ''; if (k === ',') t = t.includes(',') ? t : (t || '0') + ','; else if (!/,\d\d$/.test(t) && (t.includes(',') || t.length < 6)) t = (t === '0' ? '' : t) + k; }
+    venia = false; if (t !== im.value){ im.value = t; im.dispatchEvent(new Event('input', {bubbles:true})); } };
+  /* Al apoyar el dedo y no al levantarlo: escribiendo rápido con dos dedos, el iPhone se come algún «click». El click queda para el teclado y VoiceOver */
+  const pulsa = e => { const b = e.target.closest('[data-k]'); if (b) tecla(b.dataset.k); };
+  tc.addEventListener('pointerdown', pulsa); tc.addEventListener('click', e => { if (!e.detail) pulsa(e); });
+  f.addEventListener('keydown', e => { if (!activo() || e.metaKey || e.ctrlKey || e.target.closest('input,select')) return; const k = e.key === 'Backspace' ? 'x' : /^[\d.,]$/.test(e.key) ? e.key.replace('.', ',') : ''; if (k){ e.preventDefault(); tecla(k); } });
+}
+
 /* Movimiento */
 /* Los de siempre: lo que has apuntado al menos dos días distintos en los últimos dos meses. Si casi siempre cuesta lo mismo, también el precio */
 function frecuentes(hoy){
@@ -2676,7 +2701,7 @@ function sheetMov(m, pre = {}){
     ${frecs.length ? `<div class="fld" id="mFrecW"><span class="lbl">Los de siempre</span><div class="frec">${frecs.map((f, i) => `<button type="button" data-frec="${i}">${icoCat(f.cat)}<span>${esc(f.nombre)}${f.precio ? `<b>${eur(f.precio)}</b>` : ''}</span></button>`).join('')}</div></div>` : ''}
     <div class="fld" id="mCatWrap"><span class="lbl">Categoría</span><div class="chips" id="mCats"></div></div>
     <div class="fld" id="mCtaWrap"><label for="mCuenta">Cuenta</label><select id="mCuenta">${optsCuentas()}</select>${S.cuentas.some(c => c.tipo === 'hucha') ? '<span class="note" id="mCtaNote">¿Lo pagas con dinero de una hucha? Elígela aquí y no hace falta anotar el traspaso.</span>' : ''}</div>
-    <div class="mueve" id="mTrasWrap">${['A', 'B'].map(l => `<div class="mv" data-l="${l}"><div class="mv-r"><div class="mv-c"><span class="ico"></span><b></b>${ic('down', 16, 2.4)}<select id="mCta${l}">${optsCuentas(l === 'B')}</select></div><button type="button" class="mv-i"></button></div><div class="mv-r"><span class="mv-s"></span><span class="mv-q" aria-live="polite"></span></div></div>`).join(`<button type="button" class="mv-f" id="mvGira"><span>${ic('bajar', 19, 2.4)}</span></button>`)}<p class="note" id="mTrasNote"></p></div>
+    <div class="mueve" id="mTrasWrap">${['A', 'B'].map(l => cajaHTML(l, `${ic('down', 16, 2.4)}<select id="mCta${l}">${optsCuentas(l === 'B')}</select>`)).join(`<button type="button" class="mv-f" id="mvGira"><span>${ic('bajar', 19, 2.4)}</span></button>`)}<p class="note" id="mTrasNote"></p></div>
     <div class="fld" id="mDetW"><label for="mDetalle">Detalle <i>(opcional)</i></label><input id="mDetalle" autocomplete="off" placeholder="Ej: compra del finde" value="${esc(v('detalle'))}"></div>
     <div class="fld" id="mFecW"><label for="mFecha">Fecha</label><input type="date" id="mFecha" value="${esc(v('fecha', hoyISO()))}"></div>
     <div class="fld" id="mTkW"><span class="lbl">Ticket <i>(opcional)</i></span><div id="mTk"></div><div id="mTkLee" class="lee" hidden></div><input type="file" id="mTkIn" accept="image/*" hidden></div>
@@ -2685,7 +2710,7 @@ function sheetMov(m, pre = {}){
     ${!edit ? '<label class="check"><input type="checkbox" id="mRepite"><span>Se repite todos los meses este mismo día</span></label>' : m.rec ? '<p class="note">Viene de un fijo mensual. Si lo cambias, solo cambia el de este mes.</p>' : ''}
     ${m?.revisar && m?.wallet ? `<p class="note wnota">Apuntado solo desde el Wallet${m.wallet.tarjeta ? ` (${esc(m.wallet.tarjeta)})` : ''}${m.wallet.hora ? `, a las ${m.wallet.hora}` : ''}. ${m.wallet.nueva ? ' Elige abajo la cuenta de esta tarjeta y me acordaré.' : ''} Al guardar queda revisado.</p>` : ''}
     ${edit ? '<button type="button" class="btn danger" id="mDel">Eliminar movimiento</button>' : `<button type="button" class="btn danger" data-act="new-stby" style="color:var(--accent)">${ic('ticket', 18)} ¿Es un billete STBY? Apúntalo aquí</button>`}
-    <div class="pegado"><div class="tec" id="mTec" role="group" aria-label="Teclado del importe">${[1, 2, 3, 4, 5, 6, 7, 8, 9, ',', 0, 'x'].map(k => `<button type="button" data-k="${k}"${k === 'x' ? ' aria-label="Borrar"' : k === ',' ? ' aria-label="Coma"' : ''}>${k === 'x' ? ic('borra', 25, 1.9) : k}</button>`).join('')}</div><p class="err" role="alert"></p><button type="submit" class="btn primary" id="mGuardar"></button></div></form>`, root => {
+    <div class="pegado">${tecHTML()}<p class="err" role="alert"></p><button type="submit" class="btn primary" id="mGuardar"></button></div></form>`, root => {
     const q = s => root.querySelector(s), selC = q('#mCuenta'), selA = q('#mCtaA'), selB = q('#mCtaB'), cfg = S.cfg;
     setSel(selC, v('cuenta') || cfg.cuentaPrincipal); setSel(selA, v('desde') || cfg.cuentaPrincipal);
     setSel(selB, v('hacia') || S.cuentas.find(c => c.tipo === 'hucha')?.id);
@@ -2698,12 +2723,10 @@ function sheetMov(m, pre = {}){
       return r2(du ? estadoDeuda(du, ms, hoy).pendiente : saldoCuenta(S.cuentas.find(c => c.id === id), ms, cfg.sobre, hoy)); };
     const mueve = () => { const t = q('#mImporte').value, n = parseImporte(t), w = q('#mTrasWrap');
       const mov = n > 0 && sale() !== entra() ? {...(m || {}), tipo:'traspaso', fecha:q('#mFecha').value || hoyISO(), importe:r2(n), desde:sale(), hacia:entra(), creado:m?.creado || new Date().toISOString()} : null;
-      for (const l of ['A', 'B']){ const id = sel[l].value, b = caja[l], de = (l === 'A') !== !!st.inv, deu = esDeu(id), c = S.cuentas.find(x => x.id === id), g = c ? GRUPOS.find(x => x.f(c)) : null, hay = tiene(id), tras = mov ? tiene(id, mov) : hay, cambia = Math.abs(tras - hay) > .005, falta = de && cambia && tras < -.005, im = b.querySelector('.mv-i');
-        b.querySelector('.ico').className = `ico ${g ? g.cls : 'al'}`; b.querySelector('.ico').innerHTML = ic(g ? g.icon : 'card'); b.querySelector('.mv-c b').textContent = id ? ctaNombre(id) : 'Elige cuenta'; sel[l].setAttribute('aria-label', de ? 'Sale de' : 'Va a');
-        b.querySelector('.mv-s').textContent = id ? `${deu ? 'Debes' : 'Tienes'} ${eur(hay)}` : ''; b.classList.toggle('falta', falta);
-        b.querySelector('.mv-q').innerHTML = !cambia ? '' : falta ? `Te faltan ${eur(-tras)}` : `${de ? 'Te quedarán' : deu ? 'Deberás' : 'Tendrás'} <b>${eur(tras)}</b>`;
-        im.innerHTML = `${de ? '−' : '+'}${esc(t) || '0,00'}<i></i> €`; im.classList.toggle('v', !(n > 0)); im.setAttribute('aria-pressed', String(st.caja === l)); im.setAttribute('aria-label', `Importe: ${t || '0'} euros`); }
-      w.classList.toggle('inv', !!st.inv); w.classList.toggle('lg', t.length > 6); w.classList.toggle('xg', t.length > 8); const gi = q('#mvGira'); gi.disabled = esDeu(selB.value); gi.setAttribute('aria-label', `Cambiar el sentido: ahora va de ${ctaNombre(sale())} a ${ctaNombre(entra())}`); };
+      for (const l of ['A', 'B']){ const id = sel[l].value, de = (l === 'A') !== !!st.inv, deu = esDeu(id), c = S.cuentas.find(x => x.id === id), g = c ? GRUPOS.find(x => x.f(c)) : null, hay = tiene(id), tras = mov ? tiene(id, mov) : hay, cambia = Math.abs(tras - hay) > .005, falta = de && cambia && tras < -.005;
+        pintaCaja(caja[l], {icon:g ? g.icon : 'card', cls:g ? g.cls : 'al', nom:id ? ctaNombre(id) : 'Elige cuenta', hay:id ? `${deu ? 'Debes' : 'Tienes'} ${eur(hay)}` : '', falta, mas:!de, t, aqui:st.caja === l,
+          queda:!cambia ? '' : falta ? `Te faltan ${eur(-tras)}` : `${de ? 'Te quedarán' : deu ? 'Deberás' : 'Tendrás'} <b>${eur(tras)}</b>`}); sel[l].setAttribute('aria-label', de ? 'Sale de' : 'Va a'); }
+      w.classList.toggle('inv', !!st.inv); const gi = q('#mvGira'); gi.disabled = esDeu(selB.value); gi.setAttribute('aria-label', `Cambiar el sentido: ahora va de ${ctaNombre(sale())} a ${ctaNombre(entra())}`); };
     const nota = () => { const d = S.cuentas.find(c => c.id === sale()), h = S.cuentas.find(c => c.id === entra()), n = q('#mTrasNote'); n.className = 'note'; n.textContent = '';
       if (esDeu(entra())) n.textContent = 'Amortización anticipada: baja el capital pendiente del préstamo.';
       else if (esAhorro(d) && !esAhorro(h)){ n.textContent = 'Esto cuenta como dinero sacado de ahorros.'; n.classList.add('warn'); }
@@ -2713,17 +2736,9 @@ function sheetMov(m, pre = {}){
     const ant = {A:selA.value, B:selB.value}, elige = l => { const a = sel[l], b = sel[l === 'A' ? 'B' : 'A']; if (a.value === b.value) setSel(b, ant[l]); if (a.value === b.value) setSel(b, S.cuentas.find(c => c.id !== a.value)?.id);
       ant.A = selA.value; ant.B = selB.value; if (esDeu(selB.value)) st.inv = false; nota(); baseNote(); };
     q('#mvGira').addEventListener('click', () => { st.inv = !st.inv; nota(); });
-    /* Se escribe en la caja que toques, con el teclado de la propia ventana: el del iPhone tapaba el botón. Lo que ya venía escrito se cambia al teclear */
-    let venia = !!q('#mImporte').value;
+    /* Se escribe en la caja que toques */
     for (const l of ['A', 'B']) caja[l].addEventListener('click', e => { if (e.target.closest('.mv-c')) return; st.caja = l; document.activeElement?.blur?.(); mueve(); });
-    const tecla = k => { const im = q('#mImporte'); let t = im.value;
-      if (k === 'x') t = t.slice(0, -1);
-      else { if (venia) t = ''; if (k === ',') t = t.includes(',') ? t : (t || '0') + ','; else if (!/,\d\d$/.test(t) && (t.includes(',') || t.length < 6)) t = (t === '0' ? '' : t) + k; }
-      venia = false; if (t !== im.value){ im.value = t; im.dispatchEvent(new Event('input', {bubbles:true})); } };
-    /* Al apoyar el dedo y no al levantarlo: escribiendo rápido con dos dedos, el iPhone se come algún «click». El click queda para el teclado y VoiceOver */
-    const pulsa = e => { const b = e.target.closest('[data-k]'); if (b) tecla(b.dataset.k); };
-    q('#mTec').addEventListener('pointerdown', pulsa); q('#mTec').addEventListener('click', e => { if (!e.detail) pulsa(e); });
-    q('#fMov').addEventListener('keydown', e => { if (st.tipo !== 'traspaso' || e.metaKey || e.ctrlKey || e.target.closest('input,select')) return; const k = e.key === 'Backspace' ? 'x' : /^[\d.,]$/.test(e.key) ? e.key.replace('.', ',') : ''; if (k){ e.preventDefault(); tecla(k); } });
+    montaTec(q('#fMov'), q('#mImporte'), () => st.tipo === 'traspaso');
     const baseNote = () => { const n = q('#mBaseNote'), f = q('#mFecha').value || hoyISO();
       const ids = st.tipo === 'traspaso' ? [selA.value, selB.value] : [selC.value];
       const c = ids.map(id => S.cuentas.find(x => x.id === id)).find(x => x && x.fechaBase && f < x.fechaBase);
@@ -2735,7 +2750,7 @@ function sheetMov(m, pre = {}){
     const sync = () => {
       root.querySelectorAll('.seg button[data-t]').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.t === st.tipo)));
       const tras = st.tipo === 'traspaso'; if (tras && document.activeElement === q('#mImporte')) q('#mImporte').blur();
-      q('#mHint').textContent = HINT[st.tipo]; q('#mHint').hidden = tras; q('#mImpW').hidden = tras; q('#mTec').hidden = !tras; q('#fMov').classList.toggle('tras', tras); const bst = q('[data-act=new-stby]'); if (bst) bst.hidden = tras;
+      q('#mHint').textContent = HINT[st.tipo]; q('#mHint').hidden = tras; q('#mImpW').hidden = tras; q('.tec').hidden = !tras; q('#fMov').classList.toggle('tras', tras); const bst = q('[data-act=new-stby]'); if (bst) bst.hidden = tras;
       q('#mDetalle').placeholder = tras ? 'Detalle (opcional)' : 'Ej: compra del finde';
       q('#mCatWrap').hidden = tras; q('#mCtaWrap').hidden = tras; q('#mTrasWrap').hidden = !tras;
       const cn = q('#mCtaNote'); if (cn) cn.hidden = st.tipo !== 'gasto';
@@ -3106,27 +3121,21 @@ function sheetAdelanto(m){
   const sb = S.cfg.sobre, hoy = hoyISO(), ref = m ? m.fecha : hoy, e = sobreSemana(ref), prox = m ? m.adelanto : e.prox;
   const id = 'adel-' + prox, prev = m || S.movs.find(x => x.id === id), ya = prev ? prev.importe : 0, actual = e.ini === weekStart(hoy, sb.dia);
   const sug = ya || (e.queda < 0 ? Math.ceil(-e.queda) : 0);
-  openSheet(prev ? 'Adelanto del sobre' : 'Adelantar del próximo sobre', `<form id="fAdel" class="form" novalidate>
-    <p class="hint" style="margin:0">Pasa ahora a la tarjeta parte del sobre de la semana que viene. ${actual ? 'Esta semana tendrás más' : 'Esa semana tuviste más'} y la siguiente, menos: el ${DIAS[sb.dia]} ${fechaDM(prox)} solo te pasarás lo que falte hasta ${eur(sb.importe)}.</p>
-    <div class="fld"><label for="adImp">¿Cuánto adelantas?</label><div class="amount"><input id="adImp" inputmode="decimal" placeholder="0" value="${sug ? fmtIn(sug) : ''}"><span>€</span></div><span class="note">Sale de ${esc(ctaNombre(prev?.desde || sb.origen))}, como la recarga. Como mucho, ${eur(sb.importe)}.</span></div>
-    <div class="calc" id="adCalc"></div>
-    <p class="err" role="alert"></p>
-    <div class="actions"><button type="button" class="btn ghost" data-act="close">Cancelar</button><button type="submit" class="btn primary" id="adGo">Adelantar</button></div>
+  /* Lo que queda esta semana sin contar este adelanto. Si se abre uno de otra semana, lo que había en aquel sobre */
+  const base = r2((actual ? e.queda : e.disponible) - ya), semana = (f, t) => actual ? t : `Semana del ${fechaDM(f)}`;
+  openSheet(prev ? 'Adelanto del sobre' : 'Adelantar del próximo sobre', `<form id="fAdel" class="form" novalidate><input type="hidden" id="adImp" value="${sug ? fmtIn(sug) : ''}">
+    <div class="mueve">${cajaHTML('A')}<span class="mv-f fija" aria-hidden="true">${ic('bajar', 17, 2.4)}</span>${cajaHTML('B')}<p class="note">En el banco, pásalo de ${esc(ctaNombre(prev?.desde || sb.origen))} a ${esc(ctaNombre(sb.cuenta))}.</p></div>
     ${prev ? '<button type="button" class="btn danger" id="adDel">Quitar el adelanto</button>' : ''}
-  </form>`, root => {
-    const q = x => root.querySelector(x);
-    const calc = () => {
-      const v = parseImporte(q('#adImp').value) || 0, d = r2(v - ya), rec = r2(sb.importe - v);
-      q('#adCalc').innerHTML = `<dl>${actual ? `<div><dt>Te queda esta semana</dt><dd>${eur(r2(e.queda + d))}</dd></div>` : `<div><dt>Sobre de la semana del ${fechaDM(e.ini)}</dt><dd>${eur(r2(e.disponible + d))}</dd></div>`}
-        <div class="tot"><dt>${DIAS[sb.dia] ? cap(DIAS[sb.dia]) : 'Recarga'} ${fechaDM(prox)}: te pasas</dt><dd>${eur(Math.max(rec, 0))}</dd></div></dl>`;
-      q('#adGo').textContent = v > 0 ? `${prev ? 'Guardar' : 'Adelantar'} ${eur(v)}` : (prev ? 'Guardar' : 'Adelantar');
-    };
-    q('#adImp').addEventListener('input', calc); calc();
-    if (!prev) setTimeout(() => q('#adImp')?.focus(), 80);
+    <div class="pegado">${tecHTML()}<button type="submit" class="btn primary" id="adGo"></button></div></form>`, root => {
+    const q = x => root.querySelector(x), im = q('#adImp'), A = q('.mv[data-l=A]'), B = q('.mv[data-l=B]'); let aqui = 'A';
+    const pinta = () => { const t = im.value, v = parseImporte(t) || 0, mal = v > sb.importe, hay = r2(base + v);
+      pintaCaja(A, {icon:'sobre', nom:semana(prox, 'Semana que viene'), hay:`Sobre de ${eur(sb.importe)}`, falta:mal, t, aqui:aqui === 'A', queda:mal ? `Como mucho, ${eur(sb.importe)}` : v > 0 ? `Quedará en <b>${eur(r2(sb.importe - v))}</b>` : ''});
+      pintaCaja(B, {icon:'sobre', cls:'in', nom:semana(e.ini, 'Esta semana'), hay:!actual ? `Sobre de ${eur(base)}` : base < 0 ? `Te has pasado ${eur(-base)}` : `Te quedan ${eur(base)}`, mas:true, t, aqui:aqui === 'B', queda:!(v > 0) || mal ? '' : hay < 0 ? `Aún faltarán <b>${eur(-hay)}</b>` : `Tendrás <b>${eur(hay)}</b>`});
+      q('#adGo').classList.toggle('off', !(v > 0) || mal); q('#adGo').textContent = v > 0 ? `${prev ? 'Guardar' : 'Adelantar'} ${eur(v)}` : 'Escribe el importe'; };
+    A.addEventListener('click', () => { aqui = 'A'; pinta(); }); B.addEventListener('click', () => { aqui = 'B'; pinta(); });
+    im.addEventListener('input', pinta); montaTec(q('#fAdel'), im); pinta();
     q('#fAdel').addEventListener('submit', ev => {
-      ev.preventDefault(); const err = q('.err'), v = parseImporte(q('#adImp').value); err.textContent = '';
-      if (!(v > 0)){ err.textContent = 'Escribe un importe mayor que cero.'; return; }
-      if (v > sb.importe){ err.textContent = `Como mucho puedes adelantar el sobre entero: ${eur(sb.importe)}.`; return; }
+      ev.preventDefault(); const v = parseImporte(im.value); if (!(v > 0) || v > sb.importe) return;
       closeSheet();
       guardar(() => store.set('mov', id, {fecha:prev?.fecha || hoy, tipo:'traspaso', importe:r2(v), detalle:`Adelanto del sobre del ${fechaDM(prox)}`, cat:null, cuenta:null, desde:prev?.desde || sb.origen, hacia:sb.cuenta, rec:null, mes:null, adelanto:prox, creado:prev?.creado || new Date().toISOString()}),
         `Adelantados ${eur(v)}: el ${DIAS[sb.dia]} te pasas ${eur(r2(sb.importe - v))}`);
