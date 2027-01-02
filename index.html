@@ -512,6 +512,8 @@ a.btn{text-decoration:none;color:inherit}
 .boc{position:absolute;z-index:6;left:-6px;bottom:calc(100% + 9px);width:max-content;max-width:min(270px,calc(100% + 12px));display:grid;gap:6px;padding:11px 14px;border-radius:14px;background:var(--ink);color:var(--surface);font-size:13px;line-height:1.35;box-shadow:0 10px 28px rgba(0,0,0,.22);transform-origin:var(--x,40px) 100%;animation:boc .2s cubic-bezier(.3,1.4,.5,1)}
 .boc[hidden]{display:none}.boc::after{content:"";position:absolute;left:calc(var(--x,40px) - 6px);top:calc(100% - 6px);width:12px;height:12px;border-radius:0 0 3px 0;background:inherit;transform:rotate(45deg)}
 .boc .bl{display:flex;justify-content:space-between;gap:20px}.boc b{font-weight:700;font-variant-numeric:tabular-nums;white-space:nowrap}.boc .bn{opacity:.78;font-size:12.5px}
+.boc .bt{font-weight:800}
+.tkt .ppie,.td-s,.td-v{position:relative}.tkt .boc{color:var(--surface);text-align:left}.tkt .boc span{color:inherit;font-size:13px}.tkt .boc b{font-size:13px;font-weight:700;color:inherit;letter-spacing:0}.tdia:has(.boc:not([hidden])){overflow:visible}
 @keyframes boc{from{opacity:0;transform:scale(.86)}}
 @media (prefers-reduced-motion:reduce){.boc{animation:none}}
 .hlist{display:grid}.hrow{display:flex;align-items:center;gap:10px;padding:9px 0;border-bottom:1px solid var(--line)}.hrow:last-child{border-bottom:0}
@@ -726,7 +728,9 @@ body.locked{overflow:hidden}
 .sobre{width:var(--sw);height:auto;display:block;overflow:visible;filter:drop-shadow(0 10px 14px rgba(0,0,0,.28));-webkit-user-select:none;user-select:none}
 .sobre .bn text{font:800 13px var(--f-body);letter-spacing:-.03em}.sobre .an{transform-box:fill-box;transform-origin:50% 100%}
 /* El tique: los días arriba y, debajo del corte, lo que gastaste el día que elijas */
-.tkt{position:relative;background:var(--surface);border-radius:24px 24px 0 0;padding:18px 18px 28px;display:grid;gap:12px;min-width:0;
+.tkt{position:relative;isolation:isolate;padding:18px 18px 28px;display:grid;gap:12px;min-width:0}
+/* El zigzag va en el fondo y no en la tarjeta: así no recorta los bocadillos que asoman por arriba */
+.tkt::before{content:"";position:absolute;z-index:-1;inset:0;background:var(--surface);border-radius:24px 24px 0 0;
   --z:conic-gradient(from -45deg at 50% 100%,#0000,#000 1deg 89deg,#0000 90deg) 50% 100%/14px 7px repeat-x,linear-gradient(#000 0 0) 0 0/100% calc(100% - 7px) no-repeat;-webkit-mask:var(--z);mask:var(--z)}
 .tkt h2{font-size:16.5px;font-weight:800;letter-spacing:-.01em;line-height:1.3}
 .corte{height:0;border-top:2px dashed var(--line);margin:2px -18px 0;position:relative}
@@ -1597,12 +1601,15 @@ function vPeriodo(hoy){
   const sb = S.cfg.sobre, haySobre = sb.importe > 0 && sb.cuenta, modo = haySobre ? (S.hero || 'semana') : 'mes';
   if (modo === 'semana'){
     const e = sobreSemana(hoy), dia = DIAS[sb.dia];
-    const notas = [e.arrIn > 0 && `Incluye ${eur(e.arrIn)} que te sobraron la semana pasada.`, e.adelProx > 0 && `Has adelantado ${eur(e.adelProx)} de la semana que viene: el ${dia} solo te pasas ${eur(r2(sb.importe - e.adelProx))}.`,
+    /* De dónde sale lo que hay en el sobre, en la «i»; si solo es la recarga, no hace falta */
+    const de = [[`Recarga del ${dia}`, sb.importe - e.adelDe], ['Te sobró la semana pasada', e.arrIn], ['Adelantado de la que viene', e.adelProx], ['Pasado a la tarjeta', e.extra - e.adelProx], ['Ingresado en la tarjeta', e.entradas], ['Pasado a la semana que viene', -e.arrOut]].filter(([, x]) => Math.abs(r2(x)) >= .01);
+    const nDe = e.adelDe > 0 ? `Ya adelantaste ${eur(e.adelDe)} la semana pasada.` : '', so = bocadillo('el sobre', de.length > 1 || nDe ? de : [], nDe);
+    const notas = [e.adelProx > 0 && `Has adelantado ${eur(e.adelProx)} de la semana que viene: el ${dia} solo te pasas ${eur(r2(sb.importe - e.adelProx))}.`,
       e.aMitad && 'Esta semana cuenta lo que hay en la tarjeta, porque pusiste su saldo a mitad de semana.'].filter(Boolean).map(t => `<p class="pnota">${t}</p>`).join('');
     const D = diasDatos(e.ini, 7, m => m.cuenta === sb.cuenta && !m.stby);
     return `<section class="tkt" aria-label="Días de esta semana"><div class="card-h"><h2>Semana del ${fechaDM(e.ini)} al ${fechaDM(e.fin)}</h2><span class="pquedan">${e.diasRest === 1 ? 'Mañana recargas' : `Quedan ${e.diasRest} días`}</span></div>
       ${diasHTML(D, hoy)}
-      <div class="ppie"><div><span>Sobre</span><b>${eur(e.disponible)}</b></div><div><span>Gastado</span><b>${eur(e.gastado)}</b></div></div>${e.adelDe > 0 ? `<p class="pnota">Este sobre es de ${eur(e.disponible)} porque adelantaste ${eur(e.adelDe)} la semana pasada.</p>` : ''}${notas}${heroExtra(sb, e)}${tiqueHTML(D, hoy, true)}</section>`;
+      <div class="ppie"><div><span>Sobre${so.i}</span><b>${eur(e.disponible)}</b>${so.b}</div><div><span>Gastado</span><b>${eur(e.gastado)}</b></div></div>${notas}${heroExtra(sb, e)}${tiqueHTML(D, hoy, true)}</section>`;
   }
   const ym = ymOf(hoy), dRest = diasMes(ym) - Number(hoy.slice(8)), M = sobraMes(hoy), D = diasDatos(`${ym}-01`, diasMes(ym), () => true);
   return `<section class="tkt" aria-label="Días de este mes"><div class="card-h"><h2>${cap(mesAnyo(ym))}</h2><span class="pquedan">${dRest === 0 ? 'Último día' : dRest === 1 ? 'Queda 1 día' : `Quedan ${dRest} días`}</span></div>
@@ -1648,10 +1655,14 @@ function diaHTML(d, hoy, sem){
   const fut = d.f > hoy, l = d.l, tit = d.f === hoy ? `Hoy, ${fechaDM(d.f)}` : d.f === addDays(hoy, -1) ? `Ayer, ${fechaDM(d.f)}` : `${cap(DIAS[fromISO(d.f).getDay()])}, ${fechaDM(d.f)}`;
   const fila = m => `<button class="row" data-act="edit-mov" data-id="${esc(m.id)}">${icoCat(m.cat)}<span class="r-main"><span class="r-t">${esc(m.detalle || catNombre(m.cat))}${m.ticket ? `<i class="tk-ic" role="img" aria-label="Con ticket">${ic('recibo', 13, 2)}</i>` : ''}</span></span><span class="r-v">${eur(-m.importe)}</span></button>`;
   const vienen = fut ? proximos(hoy, 62).filter(x => x.fecha === d.f && !x.aprox) : [];
-  const o = d.o.length ? `<div class="td-s"><span>${esc(d.o.length === 1 ? d.o[0].detalle || catNombre(d.o[0].cat) : `${d.o.length} gastos más`)}, fuera del sobre</span><b>${eur(-r2(d.o.reduce((a, m) => a + m.importe, 0)))}</b></div>` : '';
+  /* Lo pagado ese día con otras cuentas (alquiler, gimnasio…), en la «i» */
+  const ot = [...d.o].sort((a, b) => b.importe - a.importe), ver = ot.length > 6 ? 5 : 6, resto = ot.slice(ver);
+  const fu = bocadillo('los gastos fuera del sobre', [...ot.slice(0, ver).map(m => [esc(m.detalle || catNombre(m.cat)), m.importe]), [`Y ${resto.length} más`, resto.reduce((a, m) => a + m.importe, 0)]], '', 'Fuera del sobre');
+  const nada = fut ? 'Este día aún no ha llegado.' : sem && ot.length ? 'Del sobre, nada.' : d.f === hoy ? 'Hoy todavía no has gastado nada.' : 'Ese día no gastaste nada.';
+  const pie = l.length ? [sem ? 'Total del sobre' : 'Total del día', d.v] : vienen.length && ot.length ? ['Fuera del sobre', ot.reduce((a, m) => a + m.importe, 0)] : null;
   return `<div class="td-h"><b>${tit}</b><span>${l.length ? `${l.length} ${l.length === 1 ? 'gasto' : 'gastos'}` : ''}</span></div>
-    ${l.length ? `<div class="rows">${l.map(fila).join('')}</div>` : vienen.length ? `<div class="rows">${vienen.map(x => proxRow(x, hoy)).join('')}</div>` : `<p class="td-v">${fut ? 'Este día aún no ha llegado.' : d.f === hoy ? 'Hoy todavía no has gastado nada.' : sem && d.o.length ? 'Del sobre, nada.' : 'Ese día no gastaste nada.'}</p>`}
-    ${l.length || o ? `<div class="td-f">${l.length ? `<div class="td-s"><span>${sem ? 'Total del sobre' : 'Total del día'}</span><b>${eur(-d.v)}</b></div>` : ''}${o}</div>` : ''}`;
+    ${l.length ? `<div class="rows">${l.map(fila).join('')}</div>` : vienen.length ? `<div class="rows">${vienen.map(x => proxRow(x, hoy)).join('')}</div>` : `<div class="td-v">${nada}${fu.i}${fu.b}</div>`}
+    ${pie ? `<div class="td-f"><div class="td-s"><span>${pie[0]}${fu.i}</span><b>${eur(-r2(pie[1]))}</b>${fu.b}</div></div>` : ''}`;
 }
 const tiqueHTML = (D, hoy, sem) => `<div class="corte" aria-hidden="true"></div><div class="tdia" aria-live="polite"><div class="tdia-in">${diaHTML(diaSel(D, hoy), hoy, sem)}</div></div>`;
 /* Elegir día sin volver a pintar toda la pantalla: tocando o pasando el dedo por los días */
@@ -1758,9 +1769,9 @@ async function cerrarSobrante(apartar){
     `Sumados ${eur(e.queda)} al sobre de esta semana`);
 }
 function heroExtra(sb, e){
-  const cm = ctasMap(); let ah = 0, otro = 0;
-  for (const m of S.movs){ if (m.tipo !== 'traspaso' || m.hacia !== sb.cuenta || m.fecha < e.ini || m.fecha > e.fin || m.adelanto || m.arrastre) continue; if (esAhorro(cm[m.desde])) ah += m.importe; else otro += m.importe; }
-  return (ah > 0 ? `<p class="hero-note">Esta semana has sacado ${eur(ah)} de tu ahorro para la tarjeta.</p>` : '') + (otro > 0 ? `<p class="hero-sub">Esta semana han entrado ${eur(otro)} más en la tarjeta, de huchas u otras cuentas.</p>` : '');
+  const cm = ctasMap(); let ah = 0;
+  for (const m of S.movs){ if (m.tipo !== 'traspaso' || m.hacia !== sb.cuenta || m.fecha < e.ini || m.fecha > e.fin || m.adelanto || m.arrastre) continue; if (esAhorro(cm[m.desde])) ah += m.importe; }
+  return (ah > 0 ? `<p class="hero-note">Esta semana has sacado ${eur(ah)} de tu ahorro para la tarjeta.</p>` : '');
 }
 const nombreRec = rc => rc.cat === 'nomina' ? 'la nómina' : `«${esc(rc.detalle || catNombre(rc.cat))}»`;
 function vNomina(hoy){
@@ -2260,6 +2271,12 @@ function destAhorro(ym, junto = true){
   }
   return Object.entries(d).filter(([, v]) => Math.abs(v) >= 0.01).map(([k, v]) => ({n:k.replace('\0', ''), v})).sort((a, b) => Math.abs(b.v) - Math.abs(a.v));
 }
+/* La «i» y lo que sale al tocarla: líneas con su importe y, si hace falta, una nota. Van los dos dentro del mismo <div> */
+function bocadillo(k, d, n = '', tit = ''){
+  const l = d.filter(([, x]) => Math.abs(r2(x || 0)) >= .01); if (!l.length && !n) return {i:'', b:''};
+  return {i:`<button type="button" class="inf" data-act="inf" aria-expanded="false" aria-label="Qué hay en ${k}">i</button>`,
+    b:`<span class="boc" role="note" hidden>${tit ? `<span class="bt">${tit}</span>` : ''}${l.map(([a, x]) => `<span class="bl"><span>${a}</span><b>${eur(r2(x))}</b></span>`).join('')}${n ? `<span class="bn">${n}</span>` : ''}</span>`};
+}
 /* La cuenta de un mes, siempre en el mismo orden: lo que entra, los fijos, lo que apartas y los gastos. Cada línea es la del mes entero:
    en el mes en curso ya lleva dentro lo que falta por cobrar, pagar o gastar del sobre. Sumadas dan lo que te sobra o te falta */
 const cierraBoc = () => { for (const d of document.querySelectorAll('.boc:not([hidden])')){ d.hidden = true; d.closest('div').querySelector('.inf')?.setAttribute('aria-expanded', 'false'); } };
@@ -2288,9 +2305,8 @@ function detalleMes(ym, rows){
     dGas = M.sobre > 0 || M.plan ? [['Ya gastado', R.gas - R.fijos], ['Queda en el sobre', M.sobre], ['Planificado', M.plan]] : [];
     nGas = M.sobre > 0 ? 'Contando con que gastes lo que queda en el sobre.' : dGas.length ? '' : 'Todo lo que no es un fijo: compras, salidas, ropa…';
   }
-  const fila = (k, v, d = [], n = '') => { if (Math.abs(r2(v)) < .01) return ''; const l = d.filter(([, x]) => Math.abs(r2(x || 0)) >= .01);
-    const i = l.length || n ? `<button type="button" class="inf" data-act="inf" aria-expanded="false" aria-label="Qué hay en ${k}">i</button>` : '';
-    return `<div><dt>${k}${i}</dt><dd${v > 0 ? ' class="p"' : ''}>${eur(r2(v), {signo:v > 0})}</dd>${i ? `<span class="boc" role="note" hidden>${l.map(([a, x]) => `<span class="bl"><span>${a}</span><b>${eur(r2(x))}</b></span>`).join('')}${n ? `<span class="bn">${n}</span>` : ''}</span>` : ''}</div>`; };
+  const fila = (k, v, d = [], n = '') => { if (Math.abs(r2(v)) < .01) return ''; const {i, b} = bocadillo(k, d, n);
+    return `<div><dt>${k}${i}</dt><dd${v > 0 ? ' class="p"' : ''}>${eur(r2(v), {signo:v > 0})}</dd>${b}</div>`; };
   const falta = neto < 0, pas = ym < cur, tot = pas ? (falta ? 'Te faltaron' : 'Te sobraron') : falta ? 'Te faltarán' : 'Te sobrarán';
   /* Lo que va a ahorro e inversión no es un gasto: no se resta para saber si te falta. Va debajo, en su línea, con lo que queda libre después */
   const dest = destAhorro(ym, false), pos = dest.filter(x => x.v > 0), aho = r2(pos.reduce((a, x) => a + x.v, 0)), libre = r2(neto - aho), sac = R.deAhorro ? [] : dest.filter(x => x.v < 0);
