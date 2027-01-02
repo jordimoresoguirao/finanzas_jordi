@@ -784,6 +784,18 @@ body.locked{overflow:hidden}
 .xl-w{position:relative;display:inline-block;max-width:80%;overflow:hidden}.xl-w>input{position:absolute;inset:0;height:100%}.amount .xl-w>i{visibility:hidden;white-space:pre;font-style:normal;padding:0 5px;display:block;min-width:1.2ch}
 .form .amount .xl-w>i,.form .amount.xl input{font:800 46px/1.15 var(--f-body);letter-spacing:-.04em;font-variant-numeric:tabular-nums}
 .form .amount.xl input{padding:0 3px;text-align:center;caret-color:var(--accent);min-width:0;width:100%;border-radius:0}.form .amount.xl input::placeholder{color:var(--ink-3);opacity:.5}.amount.xl>span:last-child{font-size:26px}
+.mueve{display:grid;gap:4px;position:relative}.mueve>.note{padding:6px 4px 0}
+.mv{display:grid;grid-template-columns:minmax(min-content,1fr) auto;align-items:center;gap:6px 12px;padding:16px 16px 15px;background:var(--surface-2);border-radius:22px 22px 8px 8px;transition:background .2s}.mv+.mv-f+.mv{border-radius:8px 8px 22px 22px}
+.mv-c{position:relative;display:flex;align-items:center;gap:9px;min-width:0;font-weight:700;font-size:15px;line-height:1.2;border-radius:12px}.mv-c .ico{width:32px;height:32px}.mv-c .ico svg{width:18px;height:18px}.mv-c>svg{flex:none;color:var(--ink-3)}.mv-c b{font-weight:700;overflow-wrap:break-word}.mv-c .ico:not(.tr,.in,.al){background:var(--surface)}
+/* El desplegable de siempre del iPhone, invisible encima del nombre */
+.form .mv-c select{position:absolute;inset:-8px -6px;width:calc(100% + 12px);height:calc(100% + 16px);opacity:0;padding:0;border:0;cursor:pointer}.mv-c:focus-within{outline:2px solid var(--accent);outline-offset:4px}
+.mv-i{display:flex;align-items:baseline;justify-content:flex-end;min-width:0;font:800 27px/1.15 var(--f-body);letter-spacing:-.03em;font-variant-numeric:tabular-nums;white-space:nowrap;cursor:text}.mv-i.v{color:var(--ink-3)}
+.mv-i .amount.xl{padding:0;gap:4px;align-items:baseline}.mv-i .amount .xl-w{max-width:none;color:inherit;font:inherit}.form .mv-i .amount.xl input::placeholder{color:inherit;opacity:1}.form .mv-i .amount .xl-w>i,.form .mv-i .amount.xl input{font:inherit;letter-spacing:inherit}.mv-i .amount .xl-w>i{padding:0 1px}.form .mv-i .amount.xl input{padding:0 1px;text-align:right;color:inherit}.mv-i .amount.xl>span:last-child{font:inherit;color:inherit}
+.mueve.lg .mv-i{font-size:21px}.mueve.lg.xg .mv-i{font-size:18px}@media (max-width:360px){.mv{padding:14px 13px}.mv-c{gap:7px;font-size:14px}.mv-c .ico{width:28px;height:28px}}
+.mv-s{font-size:12.5px;color:var(--ink-3);font-variant-numeric:tabular-nums}.mv-q{font-size:12.5px;color:var(--ink-3);text-align:right;font-variant-numeric:tabular-nums}.mv-q b{font-weight:700;color:var(--ink)}
+.mv.falta{background:var(--warn-soft)}.mv.falta .mv-s,.mv.falta .mv-q,.mv.falta .mv-q b{color:var(--neg)}.mv.falta .mv-q{font-weight:700}
+.mv-f{position:relative;z-index:1;justify-self:center;width:38px;height:38px;margin:-21px 0;border-radius:50%;display:grid;place-items:center;background:var(--accent);color:var(--accent-ink);box-shadow:0 0 0 4px var(--surface);transition:transform .16s}.mv-f:active{transform:scale(.9)}.mv-f:disabled{opacity:1}
+.contecl .sheet{padding-bottom:22px}.contecl .pegado{bottom:-22px;margin-bottom:-22px;padding-bottom:12px}
 .frec{display:flex;gap:8px;overflow-x:auto;scrollbar-width:none;margin:0 -18px;padding:0 18px 2px;scroll-snap-type:x proximity;scroll-padding:0 18px}.frec::-webkit-scrollbar{display:none}
 .frec button{flex:none;scroll-snap-align:start;display:flex;align-items:center;gap:8px;padding:7px 13px 7px 7px;border-radius:999px;background:var(--surface-2);font-size:13px;font-weight:600;color:var(--ink);max-width:210px;transition:transform .16s,background .2s}.frec button:active{transform:scale(.95)}
 .frec button span:last-child{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.frec button b{font-weight:800;margin-left:5px}.frec .ico{width:28px;height:28px}.frec .ico svg{width:16px;height:16px}
@@ -2599,8 +2611,13 @@ function openSheet(title, html, mount){
   S.sheetKind = null; lastFocus = document.activeElement; $('#sheetTitle').textContent = title; $('#sheetBody').innerHTML = html;
   const w = $('#sheet'); w.hidden = false; document.body.classList.add('noscroll'); $('.sheet').scrollTop = 0;
   if (mount) mount($('#sheetBody'));
+  subeTeclado();
 }
 let bajarHoja = null;
+/* En el traspaso, la ventana sube encima del teclado del iPhone: así se ven las dos cajas y el botón mientras escribes */
+function subeTeclado(){ const w = $('#sheet'), v = window.visualViewport; if (!v) return; const k = !w.hidden && v.scale < 1.05 && w.querySelector('#mTrasWrap:not([hidden])') ? Math.round(innerHeight - v.height - v.offsetTop) : 0;
+  w.style.paddingBottom = k > 120 ? k + 'px' : ''; w.classList.toggle('contecl', k > 120); }
+['resize', 'scroll'].forEach(t => window.visualViewport?.addEventListener(t, subeTeclado));
 /* Cerrar deslizando hacia abajo: si la ventana está arriba del todo y arrastras hacia abajo, la ventana te sigue; al soltar, se cierra si la has bajado bastante o rápido */
 (function(){
   const sh = $('.sheet'), scrim = $('#sheet .scrim'); let y0 = null, x0 = 0, dy = 0, t0 = 0, t1 = 0, activo = false, decidido = false;
@@ -2653,11 +2670,11 @@ function sheetMov(m, pre = {}){
   st.off = m?.mes ? Math.max(-1, Math.min(1, monthsBetween(ymOf(m.fecha), m.mes))) : 0; st.offTocado = edit;
   openSheet(edit ? 'Editar movimiento' : 'Nuevo movimiento', `<form id="fMov" class="form" novalidate>
     ${segHTML(['gasto','ingreso','traspaso'], st.tipo)}<p class="hint" id="mHint"></p>
-    <div class="fld"><label class="sr" for="mImporte">Importe</label><div class="amount xl"><span class="xl-w"><i id="mImpT" aria-hidden="true"></i><input id="mImporte" inputmode="decimal" autocomplete="off" placeholder="0,00" value="${imp !== '' && isFinite(imp) ? fmtIn(imp) : ''}"></span><span aria-hidden="true">€</span></div>${pre.nota ? `<span class="note" style="text-align:center">${esc(pre.nota)}</span>` : ''}</div>
+    <div class="fld" id="mImpW"><label class="sr" for="mImporte">Importe</label><div class="amount xl"><span class="xl-w"><i id="mImpT" aria-hidden="true"></i><input id="mImporte" inputmode="decimal" autocomplete="off" placeholder="0,00" value="${imp !== '' && isFinite(imp) ? fmtIn(imp) : ''}"></span><span aria-hidden="true">€</span></div>${pre.nota ? `<span class="note" style="text-align:center">${esc(pre.nota)}</span>` : ''}</div>
     ${frecs.length ? `<div class="fld" id="mFrecW"><span class="lbl">Los de siempre</span><div class="frec">${frecs.map((f, i) => `<button type="button" data-frec="${i}">${icoCat(f.cat)}<span>${esc(f.nombre)}${f.precio ? `<b>${eur(f.precio)}</b>` : ''}</span></button>`).join('')}</div></div>` : ''}
     <div class="fld" id="mCatWrap"><span class="lbl">Categoría</span><div class="chips" id="mCats"></div></div>
     <div class="fld" id="mCtaWrap"><label for="mCuenta">Cuenta</label><select id="mCuenta">${optsCuentas()}</select>${S.cuentas.some(c => c.tipo === 'hucha') ? '<span class="note" id="mCtaNote">¿Lo pagas con dinero de una hucha? Elígela aquí y no hace falta anotar el traspaso.</span>' : ''}</div>
-    <div class="grid2" id="mTrasWrap"><div class="fld"><label for="mDesde">Desde</label><select id="mDesde">${optsCuentas()}</select></div><div class="fld"><label for="mHacia">Hacia</label><select id="mHacia">${optsCuentas(true)}</select></div><p class="note full" id="mTrasNote"></p></div>
+    <div class="mueve" id="mTrasWrap">${['d', 'h'].map(l => `<div class="mv" data-l="${l}"><div class="mv-c"><span class="ico"></span><b></b>${ic('down', 16, 2.4)}<select id="${l === 'd' ? 'mDesde' : 'mHacia'}" aria-label="${l === 'd' ? 'Sale de' : 'Va a'}">${optsCuentas(l === 'h')}</select></div><label class="mv-i" for="mImporte"></label><span class="mv-s"></span><span class="mv-q" aria-live="polite"></span></div>`).join('<button type="button" class="mv-f" id="mvGira" aria-label="Cambiar el sentido del traspaso"></button>')}<p class="note" id="mTrasNote"></p></div>
     <div class="fld"><label for="mDetalle">Detalle <i>(opcional)</i></label><input id="mDetalle" autocomplete="off" placeholder="Ej: compra del finde" value="${esc(v('detalle'))}"></div>
     <div class="fld"><label for="mFecha">Fecha</label><input type="date" id="mFecha" value="${esc(v('fecha', hoyISO()))}"></div>
     <div class="fld" id="mTkW"><span class="lbl">Ticket <i>(opcional)</i></span><div id="mTk"></div><div id="mTkLee" class="lee" hidden></div><input type="file" id="mTkIn" accept="image/*" hidden></div>
@@ -2671,14 +2688,27 @@ function sheetMov(m, pre = {}){
     setSel(selC, v('cuenta') || cfg.cuentaPrincipal); setSel(selD, v('desde') || cfg.cuentaPrincipal);
     setSel(selH, v('hacia') || S.cuentas.find(c => c.tipo === 'hucha')?.id);
     const defCta = () => (st.tipo === 'gasto' && cat(st.cat)?.grupo === 'sobre' && cfg.sobre.cuenta) ? cfg.sobre.cuenta : (cfg.cuentaPrincipal || S.cuentas[0]?.id || '');
-    const nota = () => { const d = S.cuentas.find(c => c.id === selD.value), h = S.cuentas.find(c => c.id === selH.value), n = q('#mTrasNote'); n.className = 'note full';
+    /* Traspaso: arriba de dónde sale y abajo a dónde va, con lo que hay ahora y lo que quedará. Se calcula con los saldos de la app, sin contar
+       este movimiento si se está editando; si por la fecha no cambia el saldo, no se dice nada */
+    const caja = {d:q('.mv[data-l=d]'), h:q('.mv[data-l=h]')}, amt = q('#mImpW .amount'), otros = S.movs.filter(x => x.id !== m?.id);
+    const tiene = (id, mov) => { const hoy = hoyISO(), ms = mov ? [...otros, mov] : otros, du = S.deudas.find(x => 'deuda:' + x.id === id);
+      return r2(du ? estadoDeuda(du, ms, hoy).pendiente : saldoCuenta(S.cuentas.find(c => c.id === id), ms, cfg.sobre, hoy)); };
+    const mueve = () => { const t = q('#mImporte').value, n = parseImporte(t), deu = selH.value.startsWith('deuda:');
+      const mov = n > 0 && selD.value !== selH.value ? {...(m || {}), tipo:'traspaso', fecha:q('#mFecha').value || hoyISO(), importe:r2(n), desde:selD.value, hacia:selH.value, creado:m?.creado || new Date().toISOString()} : null;
+      for (const l of ['d', 'h']){ const id = (l === 'd' ? selD : selH).value, b = caja[l], c = S.cuentas.find(x => x.id === id), g = c ? GRUPOS.find(x => x.f(c)) : null, hay = tiene(id), tras = mov ? tiene(id, mov) : hay, cambia = Math.abs(tras - hay) > .005, falta = l === 'd' && cambia && tras < -.005;
+        b.querySelector('.ico').className = `ico ${g ? g.cls : 'al'}`; b.querySelector('.ico').innerHTML = ic(g ? g.icon : 'card'); b.querySelector('.mv-c b').textContent = id ? ctaNombre(id) : 'Elige cuenta';
+        b.querySelector('.mv-s').textContent = id ? `${l === 'h' && deu ? 'Debes' : 'Tienes'} ${eur(hay)}` : ''; b.classList.toggle('falta', falta);
+        b.querySelector('.mv-q').innerHTML = !cambia ? '' : falta ? `Te faltan ${eur(-tras)}` : `${l === 'd' ? 'Te quedarán' : deu ? 'Deberás' : 'Tendrás'} <b>${eur(tras)}</b>`; b.querySelector('.mv-i').classList.toggle('v', !(n > 0)); }
+      q('#mvMas').textContent = `+${t || '0,00'} €`; q('#mTrasWrap').classList.toggle('lg', t.length > 6); q('#mTrasWrap').classList.toggle('xg', t.length > 8); q('#mvGira').disabled = deu; };
+    const nota = () => { const d = S.cuentas.find(c => c.id === selD.value), h = S.cuentas.find(c => c.id === selH.value), n = q('#mTrasNote'); n.className = 'note'; n.textContent = '';
       if (selH.value.startsWith('deuda:')) n.textContent = 'Amortización anticipada: baja el capital pendiente del préstamo.';
-      else if (selD.value === selH.value){ n.textContent = 'Elige dos cuentas distintas.'; n.classList.add('warn'); }
       else if (esAhorro(d) && !esAhorro(h)){ n.textContent = 'Esto cuenta como dinero sacado de ahorros.'; n.classList.add('warn'); }
       else if (esAhorro(h) && !esAhorro(d)){ n.textContent = 'Esto cuenta como ahorro del mes.'; n.classList.add('good'); }
-      else if (h?.tipo === 'hucha' && d?.tipo !== 'hucha') n.textContent = 'Apartas dinero en la hucha para gastarlo más adelante.';
-      else if (d?.tipo === 'hucha') n.textContent = 'Usas dinero de la hucha: es normal y no cuenta como sacar de ahorros.';
-      else n.textContent = ''; };
+      n.hidden = !n.textContent; mueve(); };
+    caja.h.querySelector('.mv-i').id = 'mvMas'; q('#mvGira').innerHTML = `<span style="display:grid;transform:rotate(90deg)">${ic('arrowr', 19, 2.4)}</span>`;
+    /* Si eliges en un lado la cuenta del otro, se cambian entre ellas: nunca quedan dos iguales */
+    const ant = {d:selD.value, h:selH.value}, elige = l => { const a = l === 'd' ? selD : selH, b = l === 'd' ? selH : selD; if (a.value === b.value) setSel(b, ant[l]); if (a.value === b.value) setSel(b, S.cuentas.find(c => c.id !== a.value)?.id); ant.d = selD.value; ant.h = selH.value; nota(); baseNote(); };
+    q('#mvGira').addEventListener('click', () => { const a = selD.value; selD.value = selH.value; selH.value = a; ant.d = selD.value; ant.h = selH.value; nota(); baseNote(); if (!quieto()) q('#mvGira').animate([{transform:'rotate(0)'}, {transform:'rotate(180deg)'}], {duration:260, easing:SUAVE}); });
     const baseNote = () => { const n = q('#mBaseNote'), f = q('#mFecha').value || hoyISO();
       const ids = st.tipo === 'traspaso' ? [selD.value, selH.value] : [selC.value];
       const c = ids.map(id => S.cuentas.find(x => x.id === id)).find(x => x && x.fechaBase && f < x.fechaBase);
@@ -2689,11 +2719,14 @@ function sheetMov(m, pre = {}){
       w.querySelectorAll('button').forEach(b => { const o = Number(b.dataset.o); b.textContent = cap(mesNombre(addMonths(ym, o))); b.setAttribute('aria-pressed', String(o === st.off)); }); };
     const sync = () => {
       root.querySelectorAll('.seg button[data-t]').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.t === st.tipo)));
-      q('#mHint').textContent = HINT[st.tipo]; const tras = st.tipo === 'traspaso';
+      const tras = st.tipo === 'traspaso', im = q('#mImporte'), foco = document.activeElement === im, sitio = tras ? caja.d.querySelector('.mv-i') : q('#mImpW');
+      q('#mHint').textContent = HINT[st.tipo]; q('#mHint').hidden = tras; q('#mImpW').hidden = tras && !pre.nota; const bst = q('[data-act=new-stby]'); if (bst) bst.hidden = tras; q('#mDetalle').placeholder = tras ? 'Ej: para el viaje' : 'Ej: compra del finde';
+      /* La casilla del importe es una sola: en el traspaso se muda a la caja de arriba, con su signo delante */
+      if (amt.parentElement !== sitio){ if (tras) sitio.replaceChildren('−', amt); else q('#mImpW label').after(amt); if (foco) im.focus({preventScroll:true}); }
       q('#mCatWrap').hidden = tras; q('#mCtaWrap').hidden = tras; q('#mTrasWrap').hidden = !tras;
       const cn = q('#mCtaNote'); if (cn) cn.hidden = st.tipo !== 'gasto';
       tkVis();
-      syncMes(); baseNote();
+      subeTeclado(); syncMes(); baseNote();
       const fw = q('#mFrecW'); if (fw) fw.hidden = st.tipo !== 'gasto'; pintaImp();
       if (tras){ nota(); return; }
       const cats = cfg.categorias.filter(c => c.tipo === st.tipo && (!c.oculta || c.id === st.cat)); if (!cats.some(c => c.id === st.cat)) st.cat = null;
@@ -2701,7 +2734,7 @@ function sheetMov(m, pre = {}){
       if (!st.ctaTocada) setSel(selC, defCta());
     };
     /* La cifra grande se ajusta a lo que escribes, y el botón dice cuánto vas a guardar */
-    const pintaImp = () => { const t = q('#mImporte').value, n = parseImporte(t), b = q('#mGuardar'); q('#mImpT').textContent = t || '0,00'; if (st.ya) return;
+    const pintaImp = () => { const t = q('#mImporte').value, n = parseImporte(t), b = q('#mGuardar'); q('#mImpT').textContent = t || '0,00'; if (st.ya) return; if (st.tipo === 'traspaso') mueve();
       b.classList.toggle('off', !(n > 0)); b.textContent = !(n > 0) ? 'Escribe el importe' : `${edit ? 'Guardar' : st.tipo === 'traspaso' ? 'Traspasar' : 'Anotar'} ${NF2.format(n)} €`; };
     q('#mImporte').addEventListener('input', () => { pintaImp(); root.querySelectorAll('.frec .on').forEach(b => b.classList.remove('on')); });
     root.querySelector('.frec')?.addEventListener('click', e => { const b = e.target.closest('[data-frec]'); if (!b) return; const f = frecs[b.dataset.frec];
@@ -2775,10 +2808,10 @@ function sheetMov(m, pre = {}){
     tkPinta();
     q('.seg').addEventListener('click', e => { const b = e.target.closest('button'); if (b){ st.tipo = b.dataset.t; sync(); } });
     q('#mCats').addEventListener('click', e => { const b = e.target.closest('[data-cat]'); if (b){ st.cat = b.dataset.cat; sync(); } });
-    selC.addEventListener('change', () => st.ctaTocada = true); selD.addEventListener('change', nota); selH.addEventListener('change', nota);
+    selC.addEventListener('change', () => st.ctaTocada = true); selD.addEventListener('change', () => elige('d')); selH.addEventListener('change', () => elige('h'));
     q('#mMes').addEventListener('click', e => { const b = e.target.closest('button'); if (b){ st.off = Number(b.dataset.o); st.offTocado = true; syncMes(); } });
-    q('#mFecha').addEventListener('change', () => { syncMes(); baseNote(); });
-    [selC, selD, selH].forEach(s => s.addEventListener('change', baseNote));
+    q('#mFecha').addEventListener('change', () => { syncMes(); baseNote(); if (st.tipo === 'traspaso') mueve(); });
+    selC.addEventListener('change', baseNote);
     sync();
     if (!edit && !pre.foto && !(pre.importe > 0)) setTimeout(() => q('#mImporte')?.focus(), 80);
     q('#fMov').addEventListener('submit', async e => {
