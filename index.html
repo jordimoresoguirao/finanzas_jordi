@@ -1641,6 +1641,7 @@ function diasDatos(ini, n, entra){
   for (const m of S.movs){ const d = D[ix[m.fecha]]; if (!d || m.tipo !== 'gasto') continue; if (entra(m)){ d.v = r2(d.v + m.importe); d.l.push(m); } else d.o.push(m); }
   return D;
 }
+/* S.dia: el día elegido a mano. Se olvida al volver a la app, al entrar en Inicio y al cambiar entre semana y mes, para empezar siempre en hoy */
 const diaSel = (D, hoy) => D.find(d => d.f === S.dia) || D.find(d => d.f === hoy) || D[0];
 const lblDia = (f, hoy) => f === hoy ? `Hoy, ${Number(f.slice(8))}` : fechaCorta(f).replace(/ \w+$/, '');
 function diasHTML(D, hoy){
@@ -4037,15 +4038,15 @@ function slide(fn, kind){
   vt.ready.catch(() => {});
   vt.finished.finally(() => { if (root.dataset.vtId === id){ delete root.dataset.vt; delete root.dataset.vtId; } });
 }
-function ir(t, apilar){ if (t === S.tab && !apilar){ window.scrollTo({top:0, behavior:'smooth'}); return; } slide(() => { if (apilar){ if (S.tab !== t) S.hist.push(S.tab); } else S.hist = []; if (S.tab !== t) S.cmp = false; S.entra = S.tab !== t; S.tab = t; S.buscar = false; window.scrollTo(0,0); render(); }, apilar ? 'push' : null); }
+function ir(t, apilar){ if (t === S.tab && !apilar){ window.scrollTo({top:0, behavior:'smooth'}); return; } slide(() => { if (apilar){ if (S.tab !== t) S.hist.push(S.tab); } else S.hist = []; if (S.tab !== t) S.cmp = false; S.entra = S.tab !== t; if (S.entra) S.dia = null; S.tab = t; S.buscar = false; window.scrollTo(0,0); render(); }, apilar ? 'push' : null); }
 const ACT = {
   tab: b => ir(b.dataset.tab, false),
   ajustes: () => abrirMenu(),
   menu: () => menuAbierto() ? cerrarMenu() : abrirMenu(),
   'menu-cerrar': () => cerrarMenu(),
   'menu-ir': b => { cerrarMenu(true); ir(b.dataset.v, true); },
-  back: () => slide(() => { S.tab = S.hist.pop() || 'inicio'; S.buscar = false; window.scrollTo(0,0); render(); }, 'pop'),
-  hero: b => { if ((S.hero || 'semana') === b.dataset.v) return; S.hero = b.dataset.v; render(); },
+  back: () => slide(() => { S.dia = null; S.tab = S.hist.pop() || 'inicio'; S.buscar = false; window.scrollTo(0,0); render(); }, 'pop'),
+  hero: b => { if ((S.hero || 'semana') === b.dataset.v) return; S.hero = b.dataset.v; S.dia = null; render(); },
   cmp: () => { S.cmp = !S.cmp; render(); },
   'cmp-cat': b => sheetCmpCat(b.dataset.id),
   inf: b => { const d = b.closest('div').querySelector('.boc'), abre = d.hidden; cierraBoc(); if (!abre) return; d.hidden = false; b.setAttribute('aria-expanded', 'true');
@@ -4150,7 +4151,7 @@ document.addEventListener('submit', e => {
     guardar(() => store.set('mov', id, doc), `Anotado: ${eur(p.importe)} en ${c.nombre}${p.fecha !== hoyISO() ? ' (' + fechaCorta(p.fecha) + ')' : ''}`, () => guardar(() => store.del('mov', id), 'Deshecho'));
   } else { S.quick = ''; sheetMov(null, {tipo:p.tipo, importe: p.importe > 0 ? p.importe : '', cat:p.cat, detalle:p.detalle, fecha:p.fecha}); }
 });
-document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible'){ schedule(); (conSync() ? sincronizar() : Promise.resolve()).finally(() => { if (S.cfg) generarRecurrentes(); }); } else if (syncPend) sincronizar(); });
+document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible'){ S.dia = null; schedule(); (conSync() ? sincronizar() : Promise.resolve()).finally(() => { if (S.cfg) generarRecurrentes(); }); } else if (syncPend) sincronizar(); });
 window.addEventListener('online', () => programarSync(0));
 
 /* ===== Código de acceso ===== */
